@@ -1,0 +1,23 @@
+{
+  "train": {
+    "images": 1257,
+    "sources": {
+      "anpr_v1": 1227,
+      "datacluster_voc": 30
+    }
+  },
+  "val": {
+    "images": 236,
+    "sources": {
+      "anpr_v1": 225,
+      "datacluster_voc": 11
+    }
+  },
+  "test": {
+    "images": 78,
+    "sources": {
+      "anpr_v1": 73,
+      "datacluster_voc": 5
+    }
+  }
+}

@@ -1,0 +1,7 @@
+# CivicSweep AI - waste detector (class-balanced manifest)
+path: C:/Users/Kmai1/Documents/GitHub/CivicSweep-AI/datasets/waste_detection
+train: train_balanced.txt
+val: images/val
+test: images/test
+nc: 3
+names: ['garbage_bag', 'waste_pile', 'loose_litter']

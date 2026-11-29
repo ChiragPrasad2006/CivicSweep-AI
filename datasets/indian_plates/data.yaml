@@ -1,0 +1,7 @@
+# CivicSweep AI - Indian number-plate detector
+path: C:/Users/Kmai1/Documents/GitHub/CivicSweep-AI/datasets/indian_plates
+train: images/train
+val: images/val
+test: images/test
+nc: 1
+names: ['number_plate']

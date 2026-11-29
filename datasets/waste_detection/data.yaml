@@ -1,0 +1,7 @@
+# CivicSweep AI - waste detector
+path: C:/Users/Kmai1/Documents/GitHub/CivicSweep-AI/datasets/waste_detection
+train: images/train
+val: images/val
+test: images/test
+nc: 3
+names: ['garbage_bag', 'waste_pile', 'loose_litter']

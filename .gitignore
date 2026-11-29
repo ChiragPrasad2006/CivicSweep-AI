@@ -221,3 +221,21 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ── CivicSweep-AI: large binary assets ───────────────────────────────────
+# Datasets total ~1.5 GB and exceed GitHub's file-size guidance; only keep
+# dataset YAMLs, READMEs, curation scripts and small metadata under version
+# control. Raw downloads, images, labels and generated manifests stay local.
+datasets/raw/
+datasets/**/images/
+datasets/**/labels/
+datasets/*/sanity_check.jpg
+# Regenerated deterministically by training/build_balanced_manifest.py
+datasets/*/train_balanced.txt
+
+# Model weights and exports are re-downloadable / generated binaries
+*.pt
+*.onnx
+
+# Ultralytics training / evaluation run artifacts (kept on D: in practice)
+runs/

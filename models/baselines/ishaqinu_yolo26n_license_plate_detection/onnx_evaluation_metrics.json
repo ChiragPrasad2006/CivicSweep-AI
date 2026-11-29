@@ -1,0 +1,40 @@
+{
+  "dataset": "roboflow-universe-projects/license-plate-recognition-rxg4e/11",
+  "split": "test",
+  "model": "alpr_26n.onnx",
+  "imgsz": 640,
+  "batch": 1,
+  "device": "CPUExecutionProvider",
+  "images": 1020,
+  "instances": 1085,
+  "metrics": {
+    "metrics/precision(B)": 0.9830185602726036,
+    "metrics/recall(B)": 0.9585253456221198,
+    "metrics/mAP50(B)": 0.964218108420645,
+    "metrics/mAP50-95(B)": 0.6895157180222593
+  },
+  "comparison_with_pt": {
+    "precision_difference": -0.0025856410043122446,
+    "recall_difference": 0.0,
+    "mAP50_difference": 0.000047176082965227906,
+    "mAP50-95_difference": -0.0008354681813124154
+  },
+  "speed_ms_per_image": {
+    "preprocess": 1.0,
+    "inference": 49.5,
+    "postprocess": 1.3
+  },
+  "acceptance": {
+    "passed": true,
+    "maximum_allowed_drop": {
+      "recall": 0.005,
+      "mAP50": 0.005,
+      "mAP50-95": 0.01
+    },
+    "observed_drop": {
+      "recall": 0.0,
+      "mAP50": -0.000047176082965227906,
+      "mAP50-95": 0.0008354681813124154
+    }
+  }
+}
