@@ -175,7 +175,7 @@ def main() -> None:
         imgsz=args.imgsz,
         batch=args.batch,
         device=args.device,
-        workers=4,
+        workers=0,
         project=args.project,
         name="baseline_val",
         exist_ok=True,
@@ -207,7 +207,7 @@ def main() -> None:
         imgsz=args.imgsz,
         batch=args.batch,
         amp=True,
-        workers=4,
+        workers=0,
         cache=False,
         optimizer="AdamW",
         lr0=0.001,
@@ -217,6 +217,7 @@ def main() -> None:
         project=args.project,
         name=args.name,
         exist_ok=True,
+        save_period=5,
     )
 
     print(
@@ -273,7 +274,7 @@ def main() -> None:
         imgsz=args.imgsz,
         batch=args.batch,
         device=args.device,
-        workers=4,
+        workers=0,
         project=args.project,
         name="baseline_test",
         exist_ok=True,
@@ -293,7 +294,7 @@ def main() -> None:
         imgsz=args.imgsz,
         batch=args.batch,
         device=args.device,
-        workers=4,
+        workers=0,
         project=args.project,
         name="finetuned_test",
         exist_ok=True,

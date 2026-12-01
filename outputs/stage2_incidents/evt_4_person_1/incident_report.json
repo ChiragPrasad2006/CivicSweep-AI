@@ -1,0 +1,51 @@
+{
+  "event_id": "evt_4_person_1",
+  "camera_id": "CAM_01",
+  "timestamp_sec": 0.4,
+  "trigger_path": "active_toss",
+  "offender_vehicle_id": "veh_1",
+  "vehicle_class": "motorcycle",
+  "waste_class": "garbage_bag",
+  "stage1_confidence": 0.8918,
+  "plate_text": null,
+  "plate_status": "unreadable",
+  "ocr_confidence": 0.0,
+  "selected_crops": [
+    "outputs\\stage1_events\\evt_4_person_1\\offender_vehicle_crops\\crop_000000.jpg",
+    "outputs\\stage1_events\\evt_4_person_1\\offender_vehicle_crops\\crop_000001.jpg",
+    "outputs\\stage1_events\\evt_4_person_1\\offender_vehicle_crops\\crop_000002.jpg"
+  ],
+  "raw_reads": [
+    {
+      "source_crop": "crop_000000",
+      "raw_text": "",
+      "normalized_text": "",
+      "confidence": 0.0,
+      "status": "no_plate_detected"
+    },
+    {
+      "source_crop": "crop_000001",
+      "raw_text": "",
+      "normalized_text": "",
+      "confidence": 0.0,
+      "status": "no_plate_detected"
+    },
+    {
+      "source_crop": "crop_000002",
+      "raw_text": "",
+      "normalized_text": "",
+      "confidence": 0.0,
+      "status": "no_plate_detected"
+    }
+  ],
+  "stage2_latency_ms": 21185.76,
+  "masked_keyframes": {
+    "pre_throw": "outputs\\stage2_incidents\\evt_4_person_1\\masked_keyframes\\pre_throw.jpg",
+    "mid_throw": "outputs\\stage2_incidents\\evt_4_person_1\\masked_keyframes\\mid_throw.jpg",
+    "post_throw": "outputs\\stage2_incidents\\evt_4_person_1\\masked_keyframes\\post_throw.jpg"
+  },
+  "best_plate_crop": null,
+  "clip_buffer_mp4": "outputs\\stage1_events\\evt_4_person_1\\clip_buffer.mp4",
+  "verification_status": "awaiting_verification",
+  "disclaimer": "Suspected illegal dumping - requires human administrator verification prior to enforcement."
+}

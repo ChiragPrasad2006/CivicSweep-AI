@@ -1,0 +1,37 @@
+{
+  "generated_at": "2026-12-01T22:29:08.230192+00:00",
+  "scenario": {
+    "zones": 8,
+    "trucks": [
+      "TRUCK-01",
+      "TRUCK-02"
+    ],
+    "truck_capacity_kg": 2500.0,
+    "initial_incidents": [
+      "bench_crit_1_kr_market",
+      "bench_crit_2_hebbal",
+      "bench_med_1_indiranagar",
+      "bench_med_2_shivajinagar"
+    ],
+    "midshift_new_critical": "bench_crit_3_midshift",
+    "clean_zones_skipped": [
+      "CAM_02",
+      "CAM_04",
+      "CAM_06"
+    ]
+  },
+  "fixed_total_distance_km": 100.33,
+  "dynamic_total_distance_km": 61.15,
+  "distance_reduction_pct": 39.05,
+  "fixed_fuel_litres": 28.67,
+  "dynamic_fuel_litres": 17.47,
+  "fuel_saved_litres": 11.19,
+  "fuel_saved_pct": 39.05,
+  "fixed_avg_critical_clear_min": 33.2,
+  "dynamic_avg_critical_clear_min": 12.4,
+  "critical_time_saved_pct": 62.63,
+  "unnecessary_stops_avoided": 3,
+  "fixed_critical_within_60min_pct": 66.7,
+  "dynamic_critical_within_60min_pct": 100.0,
+  "solver_source": "cache"
+}
