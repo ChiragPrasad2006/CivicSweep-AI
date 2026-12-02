@@ -414,6 +414,31 @@ def db_counts(db_path: Optional[str] = None) -> dict[str, int]:
         conn.close()
 
 
+def reset_demo_state(db_path: Optional[str] = None) -> dict[str, int]:
+    """Wipe incidents + route runs and reseed cameras/trucks (rehearsal reset).
+
+    Used by the guarded ``POST /api/demo/reset`` endpoint so a demo can be
+    replayed from a clean, deterministic state.
+    """
+    path = resolve_db_path(db_path)
+    init_db(path)
+    from backend.routing.seed_bengaluru import DEPOT
+
+    conn = get_conn(path)
+    try:
+        conn.execute("DELETE FROM incidents")
+        conn.execute("DELETE FROM route_runs")
+        conn.execute(
+            "UPDATE trucks SET status='idle', assigned_route_json=NULL, "
+            "current_lat=?, current_lon=?",
+            (DEPOT["lat"], DEPOT["lon"]),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return db_counts(path)
+
+
 # ----------------------------------------------------------------------
 # Route runs
 # ----------------------------------------------------------------------

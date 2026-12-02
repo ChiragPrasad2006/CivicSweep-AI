@@ -610,3 +610,12 @@ def test_benchmark_generates_outputs(tmp_path):
     assert saved["dynamic_critical_within_60min_pct"] >= saved["fixed_critical_within_60min_pct"]
     md = out_md.read_text(encoding="utf-8")
     assert "CivicSweep" in md and "%" in md
+
+
+def test_analytics_benchmark_endpoint(client):
+    r = client.get("/api/analytics/benchmark")
+    assert r.status_code == 200
+    body = r.json()
+    assert "fixed_total_distance_km" in body
+    assert "dynamic_total_distance_km" in body
+    assert "critical_time_saved_pct" in body

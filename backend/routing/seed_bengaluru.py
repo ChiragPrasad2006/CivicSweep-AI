@@ -164,7 +164,7 @@ def get_or_build_cache(
     durations: Optional[list[list[float]]] = None
     distances: Optional[list[list[float]]] = None
     source = "haversine_fallback"
-    if allow_network and not config.CIVICSWEEP_OFFLINE:
+    if allow_network and not config.offline_enabled():
         durations, distances = _osrm_table(coords)
         if durations is not None:
             source = "osrm"

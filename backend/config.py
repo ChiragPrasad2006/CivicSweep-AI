@@ -14,11 +14,31 @@ BACKEND_DATA_DIR = Path(__file__).resolve().parent / "data"
 # SQLite (override with CIVICSWEEP_DB_PATH for isolated tests).
 DB_PATH = Path(os.environ.get("CIVICSWEEP_DB_PATH", str(OUTPUTS_DIR / "civicsweep.db")))
 
+# Isolated database used by the one-command demo launcher / rehearsal runs.
+DEMO_DB_PATH = Path(os.environ.get("CIVICSWEEP_DEMO_DB_PATH", str(OUTPUTS_DIR / "civicsweep_demo.db")))
+
 # OSRM public demo server; every call falls back to the local cache /
 # road-factor Haversine when unreachable, so the system works fully offline.
 OSRM_BASE_URL = os.environ.get("CIVICSWEEP_OSRM_URL", "https://router.project-osrm.org")
 OSRM_TIMEOUT_S = float(os.environ.get("CIVICSWEEP_OSRM_TIMEOUT", "10"))
 CIVICSWEEP_OFFLINE = os.environ.get("CIVICSWEEP_OFFLINE", "0") == "1"
+
+# Demo mode enables the /api/demo/reset endpoint used between rehearsals.
+CIVICSWEEP_DEMO_MODE = os.environ.get("CIVICSWEEP_DEMO_MODE", "0") == "1"
+
+
+def offline_enabled() -> bool:
+    """True when the ``CIVICSWEEP_OFFLINE`` env flag is set.
+
+    Re-read from the environment on every call so the flag also works when it
+    is set after this module was imported (tests, embedded servers).
+    """
+    return os.environ.get("CIVICSWEEP_OFFLINE", "0") == "1" or CIVICSWEEP_OFFLINE
+
+
+def demo_mode_enabled() -> bool:
+    """True when the ``CIVICSWEEP_DEMO_MODE`` env flag is set."""
+    return os.environ.get("CIVICSWEEP_DEMO_MODE", "0") == "1" or CIVICSWEEP_DEMO_MODE
 
 # Ground-plane canvas side (px) for the homography coverage engine.
 CANVAS_SIZE = 200

@@ -59,7 +59,9 @@ class OSRMClient:
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.timeout_s = timeout_s
-        self.allow_network = allow_network and not config.CIVICSWEEP_OFFLINE
+        # CIVICSWEEP_OFFLINE=1 pins the client to the local cache/Haversine
+        # fallback so route optimization never waits on the network.
+        self.allow_network = allow_network and not config.offline_enabled()
         if cache is None:
             default_cache = Path(__file__).resolve().parent.parent / "data" / "bengaluru_osrm_cache.json"
             self.cache = load_cache_file(default_cache)

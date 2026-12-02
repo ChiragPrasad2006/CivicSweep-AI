@@ -115,7 +115,11 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.db_path = db.init_db(db_path)
-        app.state.osrm = OSRMClient(allow_network=allow_network)
+        # CIVICSWEEP_OFFLINE=1 forces the OSRM client onto the local cache so
+        # unstable hackathon Wi-Fi can never stall route optimization.
+        app.state.osrm = OSRMClient(
+            allow_network=allow_network and not config.offline_enabled()
+        )
         logger.info("CivicSweep backend ready (db=%s)", app.state.db_path)
         yield
 
@@ -389,6 +393,30 @@ def create_app(
             "fuel_saved_litres": round(fix_fuel - dyn_fuel, 2),
             "fuel_saved_pct": round(100.0 * (fix_fuel - dyn_fuel) / fix_fuel, 2) if fix_fuel > 0 else 0.0,
         }
+
+    @app.get("/api/analytics/benchmark")
+    def analytics_benchmark() -> dict[str, Any]:
+        bench_path = config.OUTPUTS_DIR / "phase4_routing_benchmark.json"
+        if not bench_path.exists():
+            raise HTTPException(status_code=404, detail="benchmark report not generated yet")
+        return json.loads(bench_path.read_text(encoding="utf-8"))
+
+    @app.post("/api/demo/reset")
+    async def demo_reset() -> dict[str, Any]:
+        """Wipe + reseed the demo database so a rehearsal starts clean.
+
+        Guarded behind ``CIVICSWEEP_DEMO_MODE=1``; returns 404 otherwise so the
+        endpoint is invisible in normal (non-demo) deployments.
+        """
+        if not config.demo_mode_enabled():
+            raise HTTPException(
+                status_code=404,
+                detail="demo mode is disabled (set CIVICSWEEP_DEMO_MODE=1)",
+            )
+        counts = db.reset_demo_state(_db_path())
+        routes = _recalculate_routes("demo_reset")
+        await ws_manager.broadcast_safe("route_updated", routes)
+        return {"status": "reset", "db": counts, "routes": routes}
 
     # ------------------------------------------------------------------
     # WebSocket
