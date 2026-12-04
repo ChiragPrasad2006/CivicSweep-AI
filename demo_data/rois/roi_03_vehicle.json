@@ -1,22 +1,11 @@
 {
   "camera_id": "CAM_08",
-  "description": "Silk Board Junction no-dumping kerb zone beside vehicle",
+  "name": "Silk Board Roadside Dumping Strip",
   "roi_polygon": [
-    [
-      0.45,
-      0.55
-    ],
-    [
-      0.95,
-      0.55
-    ],
-    [
-      0.95,
-      0.95
-    ],
-    [
-      0.45,
-      0.95
-    ]
+    [0.01, 0.54],
+    [0.46, 0.54],
+    [0.62, 0.72],
+    [0.62, 0.98],
+    [0.01, 0.98]
   ]
 }
