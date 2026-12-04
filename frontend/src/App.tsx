@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, Bell, CheckCircle2, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   fetchAnalyticsSummary,
   fetchBenchmarkReport,
@@ -11,13 +10,17 @@ import {
   resolveIncident,
   verifyIncident,
 } from './api/client';
+import { AppHeader } from './components/AppHeader';
 import { BengaluruMap } from './components/BengaluruMap';
+import { CaseQueue } from './components/CaseQueue';
 import { CctvZonesView } from './components/CctvZonesView';
-import { CommandHeader } from './components/CommandHeader';
-import { FleetPanel } from './components/FleetPanel';
-import { IncidentInspector } from './components/IncidentInspector';
-import { IncidentQueue } from './components/IncidentQueue';
+import { addAlert, CriticalAlertBanner, type CriticalAlert } from './components/CriticalAlertBanner';
+import { FleetStrip } from './components/FleetStrip';
+import { CaseInspector, describeError } from './components/inspector/CaseInspector';
+import { KpiStrip } from './components/KpiStrip';
 import { RoutingAnalyticsView } from './components/RoutingAnalyticsView';
+import { ToastStack } from './components/ToastStack';
+import { useCaseShortcuts } from './hooks/useCaseShortcuts';
 import { useLiveSocket } from './hooks/useLiveSocket';
 import type {
   AnalyticsSummary,
@@ -32,7 +35,10 @@ import type {
   VerifyPayload,
   WsMessage,
 } from './types';
-import { upsertIncident } from './utils/format';
+import { alertCaseId, sortQueue } from './utils/caseStage';
+import { filterIncidents, upsertIncident } from './utils/format';
+
+const FILTER_IDS: IncidentFilter[] = ['awaiting_verification', 'critical', 'resolved', 'all'];
 
 export function App() {
   const [activeTab, setActiveTab] = useState<DashboardTab>('map');
@@ -48,14 +54,36 @@ export function App() {
 
   const [optimizing, setOptimizing] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadedOnce, setLoadedOnce] = useState(false);
+  const loadedOnceRef = useRef(false);
+  loadedOnceRef.current = loadedOnce;
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const [alerts, setAlerts] = useState<CriticalAlert[]>([]);
 
   const camerasRef = useRef<CameraZone[]>([]);
   camerasRef.current = cameras;
+  const inspectorRef = useRef<HTMLDivElement | null>(null);
+  // Cases whose critical alert was acknowledged or opened; repeats from the feed stay quiet.
+  const ackedCaseIds = useRef(new Set<string>());
 
+  // Re-render every 15 s so "detected 3 min ago" stays true while nothing else changes.
+  const [, setClock] = useState(0);
+  useEffect(() => {
+    const id = window.setInterval(() => setClock((n) => n + 1), 15_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  // Info and success auto-dismiss. Critical alerts persist in the banner until acknowledged.
   const pushToast = useCallback((title: string, detail: string, tone: ToastItem['tone'] = 'info') => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    if (tone === 'critical') {
+      setAlerts((prev) =>
+        addAlert(prev, { id, title, detail, caseId: alertCaseId(detail), ts: Date.now() }, ackedCaseIds.current),
+      );
+      return;
+    }
     setToasts((prev) => [{ id, title, detail, tone, ts: Date.now() }, ...prev].slice(0, 4));
     window.setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -66,8 +94,9 @@ export function App() {
     try {
       const next = await fetchAnalyticsSummary();
       setSummary(next);
+      setLastUpdated(new Date());
     } catch {
-      // ignore transient summary refresh error
+      // keep the last summary; the header shows when it was taken
     }
   }, []);
 
@@ -75,22 +104,29 @@ export function App() {
     setRefreshing(true);
     setErrorMsg(null);
     try {
-      const [cams, incs, routes, sum, bench] = await Promise.all([
-        fetchCameras(),
-        fetchIncidents(),
-        fetchFleetRoutes(),
-        fetchAnalyticsSummary(),
-        fetchBenchmarkReport(),
-      ]);
+      // Routes, figures and the benchmark are extras: if one fails, the cases still load
+      // and that panel keeps its last value.
+      const extras = Promise.allSettled([fetchFleetRoutes(), fetchAnalyticsSummary(), fetchBenchmarkReport()]);
+      const core = Promise.all([fetchCameras(), fetchIncidents()]);
+      const [[cams, incs], [extraRoutes, extraSum, extraBench]] = await Promise.all([core, extras]);
       setCameras(cams);
       setIncidents(incs);
-      setFleetRoutes(routes);
-      setSummary(sum);
-      setBenchmark(bench);
+      // The open case keeps its detail (media links), but its status must match the fresh list.
+      setSelectedDetail((prev) => {
+        const fresh = prev && incs.find((i) => i.event_id === prev.event_id);
+        return fresh ? { ...prev, ...fresh } : prev;
+      });
+      if (extraRoutes.status === 'fulfilled') setFleetRoutes(extraRoutes.value);
+      if (extraBench.status === 'fulfilled') setBenchmark(extraBench.value);
+      if (extraSum.status === 'fulfilled') {
+        setSummary(extraSum.value);
+        setLastUpdated(new Date());
+      }
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to connect to CivicSweep backend');
+      setErrorMsg(describeError(err));
     } finally {
       setRefreshing(false);
+      setLoadedOnce(true);
     }
   }, []);
 
@@ -165,28 +201,53 @@ export function App() {
 
   const wsStatus = useLiveSocket(handleWsMessage);
 
+  // Events sent while the feed was down are lost; reload everything when it comes back.
+  const feedDropped = useRef(false);
+  useEffect(() => {
+    if (wsStatus === 'live' && feedDropped.current) {
+      feedDropped.current = false;
+      if (loadedOnceRef.current) void loadAll();
+    }
+  }, [wsStatus, loadAll]);
+  // Only a drop after a live connection counts; the first connect follows the initial load.
+  const everLive = useRef(false);
+  if (wsStatus === 'live') everLive.current = true;
+  else if (everLive.current) feedDropped.current = true;
+
   const handleOptimize = async () => {
     setOptimizing(true);
     try {
       const next = await optimizeFleetRoutes();
       setFleetRoutes(next);
       await refreshSummary();
-      pushToast('Fleet re-optimized', `${next.total_distance_km.toFixed(1)} km planned`, 'success');
+      // With the live feed up, its "Fleet routes recalculated" note already confirms this.
+      if (wsStatus !== 'live') {
+        pushToast('Routes re-optimised', `${next.total_distance_km.toFixed(1)} km planned across both trucks`, 'success');
+      }
     } catch (err) {
-      pushToast('Optimization failed', err instanceof Error ? err.message : 'Unknown error', 'critical');
+      pushToast('Routes not re-optimised', `${describeError(err)}. Try again.`, 'critical');
     } finally {
       setOptimizing(false);
     }
   };
 
+  // Errors propagate to the inspector, which shows them next to the decision.
   const handleVerify = async (eventId: string, payload: VerifyPayload) => {
     const updated = await verifyIncident(eventId, payload);
     setIncidents((prev) => upsertIncident(prev, updated));
     setSelectedDetail(updated);
+    // Cancelling the cleanup re-plans routes, but the verify response doesn't carry them.
+    if (payload.dismiss_cleanup) {
+      try {
+        setFleetRoutes(await fetchFleetRoutes());
+      } catch {
+        // the live feed or the next refresh brings them
+      }
+    }
     await refreshSummary();
     pushToast(
-      payload.action === 'approve' ? 'Enforcement approved' : 'Plate rejected',
-      `Incident ${eventId} updated`,
+      payload.action === 'approve' ? 'Enforcement approved' : 'Enforcement rejected',
+      `Case ${eventId} ${payload.action === 'approve' ? 'is dispatched for cleanup' : 'closed with no enforcement'}.`,
       payload.action === 'approve' ? 'success' : 'info',
     );
   };
@@ -197,7 +258,10 @@ export function App() {
     setSelectedDetail(res.incident);
     setFleetRoutes(res.routes);
     await refreshSummary();
-    pushToast('Incident resolved', `${eventId} cleared & routes updated`, 'success');
+    // With the live feed up, its "Cleanup verified" note already confirms this.
+    if (wsStatus !== 'live') {
+      pushToast('Marked cleared', `Case ${eventId} is cleared and truck routes are updated.`, 'success');
+    }
   };
 
   const activeIncident =
@@ -205,138 +269,199 @@ export function App() {
       ? selectedDetail
       : incidents.find((i) => i.event_id === selectedIncidentId) ?? null;
 
-  const cameraMap = new Map(cameras.map((c) => [c.camera_id, c]));
+  const cameraMap = useMemo(() => new Map(cameras.map((c) => [c.camera_id, c])), [cameras]);
+
+  // Queue: filtered, then lifecycle order. J/K walk exactly this list.
+  const visibleCases = useMemo(() => sortQueue(filterIncidents(incidents, filter)), [incidents, filter]);
+  const visibleCasesRef = useRef(visibleCases);
+  visibleCasesRef.current = visibleCases;
+  const counts = useMemo(
+    () =>
+      Object.fromEntries(FILTER_IDS.map((f) => [f, filterIncidents(incidents, f).length])) as Record<
+        IncidentFilter,
+        number
+      >,
+    [incidents],
+  );
+
+  const pulsingIds = useMemo(
+    () => new Set(alerts.map((a) => a.caseId).filter((x): x is string => Boolean(x))),
+    [alerts],
+  );
+
+  const acknowledge = useCallback((alertId: string) => {
+    setAlerts((prev) => {
+      const caseId = prev.find((a) => a.id === alertId)?.caseId;
+      if (caseId) ackedCaseIds.current.add(caseId);
+      return prev.filter((a) => a.id !== alertId);
+    });
+  }, []);
+
+  const acknowledgeAll = useCallback(() => {
+    setAlerts((prev) => {
+      for (const a of prev) if (a.caseId) ackedCaseIds.current.add(a.caseId);
+      return [];
+    });
+  }, []);
+
+  const selectCase = useCallback((eventId: string) => {
+    setSelectedIncidentId(eventId);
+    // Opening a case is how an operator sees it: that acknowledges its alert.
+    ackedCaseIds.current.add(eventId);
+    setAlerts((prev) => prev.filter((a) => a.caseId !== eventId));
+  }, []);
+
+  // A case opened from the banner, map or zones table may be hidden by the queue filter.
+  // Show it, so the open case is always highlighted in the list. (Only on open: a case that
+  // leaves the filter after a decision, e.g. approved under "Review", stays put.)
+  useEffect(() => {
+    if (selectedIncidentId && !visibleCasesRef.current.some((c) => c.event_id === selectedIncidentId)) {
+      setFilter('all');
+    }
+  }, [selectedIncidentId]);
+
+  const step = (dir: 1 | -1) => {
+    if (activeTab !== 'map' || visibleCases.length === 0) return;
+    const idx = visibleCases.findIndex((c) => c.event_id === selectedIncidentId);
+    const next = idx === -1 ? (dir === 1 ? 0 : visibleCases.length - 1) : idx + dir;
+    if (next < 0 || next >= visibleCases.length) return;
+    selectCase(visibleCases[next].event_id);
+  };
+
+  useCaseShortcuts({ onNext: () => step(1), onPrevious: () => step(-1) });
+
+  // On phones the inspector stacks below the map; bring it into view when a case opens.
+  const openId = activeTab === 'map' ? selectedIncidentId : null;
+  useEffect(() => {
+    if (!openId || !window.matchMedia('(max-width: 767px)').matches) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    requestAnimationFrame(() => inspectorRef.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }));
+  }, [openId]);
+
+  const inspectorOpen = activeTab === 'map' && activeIncident !== null;
+  const commandCols = inspectorOpen
+    ? 'md:grid-cols-[280px_minmax(0,1fr)] xl:grid-cols-[300px_minmax(0,1fr)_380px] min-[1800px]:grid-cols-[340px_minmax(0,1fr)_440px]'
+    : 'md:grid-cols-[280px_minmax(0,1fr)] xl:grid-cols-[300px_minmax(0,1fr)] min-[1800px]:grid-cols-[340px_minmax(0,1fr)]';
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100">
-      <CommandHeader
+    <div className="flex h-full flex-col bg-paper text-ink">
+      <AppHeader
         activeTab={activeTab}
         onTabChange={setActiveTab}
         wsStatus={wsStatus}
-        summary={summary}
-        benchmark={benchmark}
         optimizing={optimizing}
         refreshing={refreshing}
         onOptimize={handleOptimize}
         onRefresh={loadAll}
       />
+      <KpiStrip summary={summary} benchmark={benchmark} live={wsStatus === 'live'} lastUpdated={lastUpdated} />
+
+      <CriticalAlertBanner
+        alerts={alerts}
+        incidents={incidents}
+        cameras={cameras}
+        onOpenCase={(a) => {
+          if (a.caseId) {
+            setActiveTab('map');
+            selectCase(a.caseId);
+          }
+          acknowledge(a.id);
+        }}
+        onAcknowledge={acknowledge}
+        onAcknowledgeAll={acknowledgeAll}
+      />
 
       {errorMsg && (
-        <div className="mx-auto mt-3 flex max-w-[1920px] items-center justify-between gap-3 px-4">
-          <div className="flex w-full items-center justify-between rounded-xl border border-rose-500/40 bg-rose-500/15 px-4 py-2.5 text-xs text-rose-200">
-            <span className="flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 text-rose-400" />
-              Backend connection error: {errorMsg}
+        <div role="alert" className="flex flex-wrap items-center gap-3 border-b border-rule border-l-[6px] border-l-ink bg-surface px-4 py-2">
+          <p className="min-w-0 flex-1">
+            <span className="font-semibold">Can't reach the CivicSweep server.</span>{' '}
+            <span className="text-ink-muted">
+              {loadedOnce && incidents.length > 0 ? 'Showing the last data received. ' : ''}
+              Reason: {errorMsg}.
             </span>
-            <button
-              type="button"
-              onClick={loadAll}
-              className="rounded-lg bg-rose-500/25 px-2.5 py-1 font-semibold hover:bg-rose-500/40"
-            >
-              Retry
-            </button>
-          </div>
+          </p>
+          <button type="button" className="btn" onClick={loadAll} disabled={refreshing}>
+            {refreshing ? 'Retrying…' : 'Retry'}
+          </button>
         </div>
       )}
 
-      {activeTab === 'map' && (
-        <main className="mx-auto grid max-w-[1920px] grid-cols-1 gap-4 p-4 xl:grid-cols-12">
-          {/* Left/Main Map + Fleet Dispatch */}
-          <div className="flex flex-col gap-4 xl:col-span-8">
-            <div className="h-[520px] xl:h-[580px]">
-              <BengaluruMap
+      <main className="min-h-0 flex-1 overflow-y-auto md:overflow-hidden">
+        {activeTab === 'map' && (
+          <div className={`relative flex flex-col md:grid md:h-full md:grid-rows-[minmax(0,1fr)] ${commandCols}`}>
+            <div className="h-[40vh] border-b border-rule md:h-auto md:min-h-0 md:border-b-0 md:border-r">
+              <CaseQueue
+                cases={visibleCases}
+                counts={counts}
                 cameras={cameras}
-                incidents={incidents}
-                fleetRoutes={fleetRoutes}
-                selectedIncidentId={selectedIncidentId}
-                onSelectIncident={(id) => setSelectedIncidentId(id)}
+                filter={filter}
+                onFilterChange={setFilter}
+                selectedId={selectedIncidentId}
+                onSelect={selectCase}
+                loading={refreshing || !loadedOnce}
+                hasAnyCases={incidents.length > 0}
+                loadFailed={Boolean(errorMsg)}
+                pulsingIds={pulsingIds}
               />
             </div>
-            <FleetPanel
-              fleetRoutes={fleetRoutes}
-              onSelectIncident={(id) => setSelectedIncidentId(id)}
-            />
-          </div>
 
-          {/* Right Sidebar: Incident Queue or Inspector */}
-          <div className="xl:col-span-4">
-            {activeIncident ? (
-              <IncidentInspector
-                incident={activeIncident}
-                camera={cameraMap.get(activeIncident.camera_id)}
-                onClose={() => setSelectedIncidentId(null)}
-                onVerify={handleVerify}
-                onResolve={handleResolve}
-              />
-            ) : (
-              <div className="h-[740px]">
-                <IncidentQueue
-                  incidents={incidents}
+            <div className="flex h-[60vh] min-h-0 flex-col md:h-auto">
+              <div className="relative min-h-0 flex-1">
+                <BengaluruMap
                   cameras={cameras}
-                  filter={filter}
-                  onFilterChange={setFilter}
+                  incidents={incidents}
+                  fleetRoutes={fleetRoutes}
                   selectedIncidentId={selectedIncidentId}
-                  onSelectIncident={(id) => setSelectedIncidentId(id)}
+                  onSelectIncident={selectCase}
+                  pulsingIds={pulsingIds}
+                />
+                {!activeIncident && incidents.length > 0 && (
+                  <p className="pointer-events-none absolute left-1/2 top-3 z-[400] hidden -translate-x-1/2 whitespace-nowrap rounded-case md:block border border-rule bg-surface px-3 py-1.5 text-meta text-ink-muted">
+                    Select a case from the list or the map. J and K move through the list.
+                  </p>
+                )}
+              </div>
+              <FleetStrip fleetRoutes={fleetRoutes} onSelectIncident={selectCase} />
+            </div>
+
+            {activeIncident && (
+              <div ref={inspectorRef} className="border-t border-rule md:absolute md:min-h-0 md:inset-y-0 md:right-0 md:z-[500] md:w-[400px] md:border-l md:border-t-0 md:shadow-[-4px_0_16px_rgba(23,35,59,0.12)] xl:static xl:z-auto xl:w-auto xl:shadow-none">
+                <CaseInspector
+                  key={activeIncident.event_id}
+                  incident={activeIncident}
+                  camera={cameraMap.get(activeIncident.camera_id)}
+                  onClose={() => {
+                    const id = activeIncident.event_id;
+                    setSelectedIncidentId(null);
+                    // Keyboard users keep their place: focus returns to the case's row.
+                    requestAnimationFrame(() =>
+                      document.querySelector<HTMLButtonElement>(`[data-case="${CSS.escape(id)}"] button`)?.focus(),
+                    );
+                  }}
+                  onVerify={handleVerify}
+                  onResolve={handleResolve}
                 />
               </div>
             )}
           </div>
-        </main>
-      )}
+        )}
 
-      {activeTab === 'zones' && (
-        <CctvZonesView
-          cameras={cameras}
-          incidents={incidents}
-          onInspectIncident={(id) => {
-            setSelectedIncidentId(id);
-            setActiveTab('map');
-          }}
-        />
-      )}
+        {activeTab === 'zones' && (
+          <CctvZonesView
+            cameras={cameras}
+            incidents={incidents}
+            loading={!loadedOnce}
+            onInspectIncident={(id) => {
+              selectCase(id);
+              setActiveTab('map');
+            }}
+          />
+        )}
 
-      {activeTab === 'analytics' && (
-        <RoutingAnalyticsView benchmark={benchmark} summary={summary} />
-      )}
+        {activeTab === 'analytics' && <RoutingAnalyticsView benchmark={benchmark} summary={summary} loading={!loadedOnce} />}
+      </main>
 
-      {/* Live Toast Stack */}
-      <div className="pointer-events-none fixed bottom-4 right-4 z-[1000] flex w-80 flex-col gap-2">
-        {toasts.map((toast) => (
-          <div
-            key={toast.id}
-            className={`pointer-events-auto flex items-start justify-between gap-2 rounded-xl border p-3 shadow-xl backdrop-blur ${
-              toast.tone === 'critical'
-                ? 'border-rose-500/50 bg-slate-900/95 text-rose-100'
-                : toast.tone === 'success'
-                  ? 'border-emerald-500/40 bg-slate-900/95 text-emerald-100'
-                  : 'border-cyan-500/40 bg-slate-900/95 text-slate-100'
-            }`}
-          >
-            <div className="flex items-start gap-2">
-              {toast.tone === 'success' ? (
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
-              ) : (
-                <Bell
-                  className={`mt-0.5 h-4 w-4 shrink-0 ${
-                    toast.tone === 'critical' ? 'text-rose-400' : 'text-cyan-400'
-                  }`}
-                />
-              )}
-              <div>
-                <div className="text-xs font-bold">{toast.title}</div>
-                <div className="mt-0.5 text-[11px] text-slate-300">{toast.detail}</div>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => setToasts((prev) => prev.filter((t) => t.id !== toast.id))}
-              className="text-slate-400 hover:text-slate-100"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        ))}
-      </div>
+      <ToastStack toasts={toasts} onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))} />
     </div>
   );
 }

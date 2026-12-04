@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+﻿import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
-import { Pause, Play } from 'lucide-react';
 import type { CameraZone, FleetRoutes, Incident } from '../types';
+import { caseStage, severityLabel } from '../utils/caseStage';
 
 interface BengaluruMapProps {
   cameras: CameraZone[];
@@ -9,28 +9,48 @@ interface BengaluruMapProps {
   fleetRoutes: FleetRoutes | null;
   selectedIncidentId: string | null;
   onSelectIncident: (eventId: string) => void;
+  /** Critical cases not yet acknowledged: the only markers that pulse. */
+  pulsingIds: Set<string>;
 }
 
 const BENGALURU_CENTER: [number, number] = [12.9716, 77.5946];
 const DEPOT_POS: [number, number] = [12.9767, 77.5713];
+const TILE_TIMEOUT_MS = 4000;
 
-const TRUCK_COLORS: Record<string, string> = {
-  'TRUCK-01': '#22d3ee', // cyan-400
-  'TRUCK-02': '#34d399', // emerald-400
+// Read the tokens once so the map draws in the same palette as the CSS.
+function token(name: string, fallback: string): string {
+  if (typeof window === 'undefined') return fallback;
+  const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  return v || fallback;
+}
+
+const C = {
+  ink: () => token('--color-ink', '#17233b'),
+  muted: () => token('--color-ink-muted', '#5a6680'),
+  rule: () => token('--color-rule', '#d5dbe3'),
+  steel: () => token('--color-steel', '#6b7a90'),
+  critical: () => token('--color-critical', '#c4302b'),
+  medium: () => token('--color-medium', '#d08a1a'),
+  low: () => token('--color-low', '#8792a6'),
+  cleared: () => token('--color-cleared', '#1e6b4f'),
+  surface: () => token('--color-surface', '#ffffff'),
 };
 
-function interpolateAlongPolyline(polyline: [number, number][], progress: number): [number, number] {
-  if (!polyline || polyline.length === 0) return DEPOT_POS;
-  if (polyline.length === 1) return polyline[0];
-  const clamped = ((progress % 1) + 1) % 1;
-  const totalSegments = polyline.length - 1;
-  const scaled = clamped * totalSegments;
-  const idx = Math.min(totalSegments - 1, Math.floor(scaled));
-  const frac = scaled - idx;
-  const [lat1, lon1] = polyline[idx];
-  const [lat2, lon2] = polyline[idx + 1];
-  return [lat1 + (lat2 - lat1) * frac, lon1 + (lon2 - lon1) * frac];
+/** Truck 01: solid ink. Truck 02 (and any others): dashed steel. Never by hue. */
+export function truckStyle(truckId: string, index: number) {
+  const first = truckId === 'TRUCK-01' || (truckId !== 'TRUCK-02' && index === 0);
+  return first
+    ? { color: C.ink(), dashArray: undefined as string | undefined, label: truckLabel(truckId), kind: 'solid' as const }
+    : { color: C.steel(), dashArray: '8 6', label: truckLabel(truckId), kind: 'dashed' as const };
 }
+
+export function truckLabel(truckId: string): string {
+  const n = truckId.match(/(\d+)$/)?.[1];
+  return n ? `Truck ${n}` : truckId;
+}
+
+const esc = (s: string) =>
+  s.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
 
 export function BengaluruMap({
   cameras,
@@ -38,253 +58,337 @@ export function BengaluruMap({
   fleetRoutes,
   selectedIncidentId,
   onSelectIncident,
+  pulsingIds,
 }: BengaluruMapProps) {
+  const wrapRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layersRef = useRef<L.LayerGroup | null>(null);
-  const truckMarkersRef = useRef<Record<string, L.Marker>>({});
+  const offlineLayerRef = useRef<L.LayerGroup | null>(null);
+  const fittedRef = useRef(false);
+  const userMovedRef = useRef(false);
+  const boundsRef = useRef<L.LatLngBounds | null>(null);
   const onSelectRef = useRef(onSelectIncident);
   onSelectRef.current = onSelectIncident;
 
-  const [animating, setAnimating] = useState(true);
-  const progressRef = useRef(0);
+  const [offline, setOffline] = useState(false);
+  const [tilesConfigured, setTilesConfigured] = useState(true);
 
-  // Initialize Leaflet map once
+  // Init once: light tiles with an offline fallback that keeps every vector layer.
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
-
     const map = L.map(containerRef.current, {
       center: BENGALURU_CENTER,
       zoom: 12,
       zoomControl: true,
+      attributionControl: true,
+    });
+    map.zoomControl.setPosition('topleft');
+
+    // Street tiles are opt-in (VITE_TILE_URL, e.g. a local tile server or a keyed provider).
+    // Without one, the paper map is the map: the demo runs offline and public CARTO tiles now need a key.
+    const tileUrl = (import.meta.env.VITE_TILE_URL as string | undefined) ?? '';
+    const tiles = L.tileLayer(tileUrl || 'about:blank', {
+      attribution: (import.meta.env.VITE_TILE_ATTRIBUTION as string | undefined) ?? '&copy; OpenStreetMap contributors',
+      maxZoom: 19,
     });
 
-    const cartoDark = L.tileLayer(
-      'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-      {
-        attribution: '&copy; OpenStreetMap &copy; CARTO',
-        subdomains: 'abcd',
-        maxZoom: 19,
-      },
-    );
-
-    let fallbackAdded = false;
-    cartoDark.on('tileerror', () => {
-      if (fallbackAdded) return;
-      fallbackAdded = true;
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap contributors',
-        maxZoom: 19,
-      }).addTo(map);
+    let gotTile = false;
+    let errors = 0;
+    let wentOffline = false;
+    const goOffline = () => {
+      if (wentOffline) return;
+      wentOffline = true;
+      map.removeLayer(tiles);
+      map.attributionControl.setPrefix(false);
+      setOffline(true);
+    };
+    tiles.on('tileload', () => {
+      gotTile = true;
+    });
+    tiles.on('tileerror', () => {
+      errors += 1;
+      if (!gotTile && errors >= 2) goOffline();
     });
 
-    cartoDark.addTo(map);
+    if (!tileUrl) {
+      wentOffline = true;
+      map.attributionControl.setPrefix(false);
+      setOffline(true);
+      setTilesConfigured(false);
+    } else if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      goOffline();
+    } else {
+      tiles.addTo(map);
+    }
+    const timer = window.setTimeout(() => {
+      if (!gotTile) goOffline();
+    }, TILE_TIMEOUT_MS);
+
+    offlineLayerRef.current = L.layerGroup().addTo(map);
     layersRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
 
+    // Panes resize when the inspector opens; keep Leaflet in sync.
+    // Until the operator pans or zooms, keep the whole network framed as panes resize.
+    const container = map.getContainer();
+    const markTouched = () => {
+      userMovedRef.current = true;
+    };
+    container.addEventListener('pointerdown', markTouched);
+    container.addEventListener('wheel', markTouched, { passive: true });
+    const ro = new ResizeObserver(() => {
+      map.invalidateSize({ animate: false });
+      if (!userMovedRef.current && boundsRef.current) map.fitBounds(boundsRef.current, { padding: [36, 36], animate: false });
+    });
+    if (wrapRef.current) ro.observe(wrapRef.current);
+
     return () => {
+      window.clearTimeout(timer);
+      ro.disconnect();
       map.remove();
       mapRef.current = null;
       layersRef.current = null;
+      offlineLayerRef.current = null;
     };
   }, []);
 
-  // Render depot, camera zones, incidents, polylines, stop badges
+  // Offline ground: a paper graticule so the city still has a frame of reference.
+  useEffect(() => {
+    const map = mapRef.current;
+    const group = offlineLayerRef.current;
+    if (!map || !group) return;
+    group.clearLayers();
+    map.getContainer().classList.toggle('map-offline', offline);
+    if (!offline) return;
+    const rule = C.rule();
+    // 0.02Â° lines (about 2 km), heavier every 0.1Â°. Integer steps avoid float drift.
+    for (let i = 0; i <= 18; i += 1) {
+      const lat = 12.8 + i * 0.02;
+      L.polyline([[lat, 77.4], [lat, 77.86]], { color: rule, weight: i % 5 === 0 ? 1.25 : 0.6, interactive: false }).addTo(group);
+    }
+    for (let i = 0; i <= 23; i += 1) {
+      const lon = 77.4 + i * 0.02;
+      L.polyline([[12.8, lon], [13.16, lon]], { color: rule, weight: i % 5 === 0 ? 1.25 : 0.6, interactive: false }).addTo(group);
+    }
+  }, [offline]);
+
+  // Data layers: zones, routes, depot, stops, cases.
   useEffect(() => {
     const map = mapRef.current;
     const group = layersRef.current;
     if (!map || !group) return;
-
     group.clearLayers();
-    truckMarkersRef.current = {};
 
-    const cameraMap = new Map<string, CameraZone>();
-    cameras.forEach((cam) => cameraMap.set(cam.camera_id, cam));
+    const camById = new Map(cameras.map((c) => [c.camera_id, c]));
+    const ink = C.ink();
 
-    // 1. Depot Marker
-    const depotIcon = L.divIcon({
-      className: '',
-      iconSize: [28, 28],
-      iconAnchor: [14, 14],
-      html: `<div style="width:28px;height:28px;border-radius:8px;background:#0f172a;border:2px solid #f59e0b;display:flex;align-items:center;justify-content:center;color:#fbbf24;font-weight:800;font-size:12px;box-shadow:0 0 12px rgba(245,158,11,0.5);">D</div>`,
+    // Zones
+    cameras.forEach((cam) => {
+      L.circle([cam.lat, cam.lon], {
+        radius: 600,
+        color: C.muted(),
+        weight: 1,
+        opacity: 0.5,
+        fillColor: C.surface(),
+        fillOpacity: offline ? 0.7 : 0.25,
+        interactive: false,
+      })
+        .bindTooltip(esc(cam.name), {
+          permanent: true,
+          direction: 'bottom',
+          offset: [0, 14],
+          className: 'zone-label',
+        })
+        .addTo(group);
     });
-    L.marker(DEPOT_POS, { icon: depotIcon })
-      .bindPopup(
-        `<div style="font-size:12px;"><strong>BBMP Central Yard, Majestic</strong><br/><span style="color:#94a3b8;">Fleet Depot (2 Compactors)</span></div>`,
-      )
+
+    // A camera can have several cases; spread them in a row so none hides under another.
+    const atCamera = new Map<string, string[]>();
+    [...incidents]
+      .sort((a, b) => Date.parse(a.detected_at) - Date.parse(b.detected_at))
+      .forEach((inc) => atCamera.set(inc.camera_id, [...(atCamera.get(inc.camera_id) ?? []), inc.event_id]));
+    const fanOffset = (cameraId: string, eventId: string) => {
+      const ids = atCamera.get(cameraId) ?? [];
+      return (ids.indexOf(eventId) - (ids.length - 1) / 2) * 22;
+    };
+    // Routes
+    fleetRoutes?.routes.forEach((route, idx) => {
+      const style = truckStyle(route.truck_id, idx);
+      if (route.polyline?.length > 1) {
+        L.polyline(route.polyline, {
+          color: style.color,
+          weight: 3,
+          opacity: 0.95,
+          dashArray: style.dashArray,
+          interactive: false,
+        }).addTo(group);
+        // Label the line itself on its longest leg, away from the crowded depot.
+        let a = route.polyline[0];
+        let b = route.polyline[1];
+        for (let k = 1; k < route.polyline.length - 1; k += 1) {
+          const p = route.polyline[k];
+          const q = route.polyline[k + 1];
+          if (Math.hypot(q[0] - p[0], q[1] - p[1]) > Math.hypot(b[0] - a[0], b[1] - a[1])) {
+            a = p;
+            b = q;
+          }
+        }
+        const mid: [number, number] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        L.tooltip({ permanent: true, direction: 'center', className: 'route-label' })
+          .setLatLng(mid)
+          .setContent(`${style.label}, ${route.stops.length} ${route.stops.length === 1 ? 'stop' : 'stops'}`)
+          .addTo(group);
+      }
+      route.stops.forEach((stop, i) => {
+        const cam = camById.get(stop.camera_id);
+        if (!cam) return;
+        const dashed = style.kind === 'dashed';
+        L.marker([cam.lat, cam.lon], {
+          icon: L.divIcon({
+            className: '',
+            iconSize: [20, 20],
+            iconAnchor: [-8 - fanOffset(stop.camera_id, stop.incident_id), 24],
+            html: `<div style="width:20px;height:20px;display:flex;align-items:center;justify-content:center;background:#fff;color:${ink};border:1.5px ${dashed ? 'dashed' : 'solid'} ${style.color};border-radius:3px;font:700 12px/1 var(--font-sans);">${i + 1}</div>`,
+          }),
+          zIndexOffset: 500,
+          title: `${style.label}, stop ${i + 1}: ${cam.name}`,
+          keyboard: false,
+        })
+          .on('click', () => onSelectRef.current(stop.incident_id))
+          .addTo(group);
+      });
+    });
+
+    // Depot
+    L.marker(DEPOT_POS, {
+      icon: L.divIcon({
+        className: '',
+        iconSize: [56, 22],
+        iconAnchor: [28, 11],
+        html: `<div style="height:22px;display:flex;align-items:center;justify-content:center;background:${ink};color:#fff;border-radius:3px;font:600 12px/1 var(--font-sans);">Depot</div>`,
+      }),
+      zIndexOffset: 400,
+      title: 'BBMP Central Yard, Majestic (truck depot)',
+      keyboard: false,
+    })
+      .bindPopup('<strong>BBMP Central Yard, Majestic</strong><br/>Truck depot')
       .addTo(group);
 
-    // 2. Camera Zone Markers (subtle slate when clean)
-    cameras.forEach((cam) => {
-      const hasActive = incidents.some(
-        (inc) => inc.camera_id === cam.camera_id && inc.cleanup_status !== 'resolved',
-      );
-      const camIcon = L.divIcon({
-        className: '',
-        iconSize: [20, 20],
-        iconAnchor: [10, 10],
-        html: `<div style="width:20px;height:20px;border-radius:9999px;background:${
-          hasActive ? 'rgba(30,41,59,0.9)' : 'rgba(51,65,85,0.85)'
-        };border:1.5px solid ${
-          hasActive ? '#64748b' : '#94a3b8'
-        };display:flex;align-items:center;justify-content:center;color:#e2e8f0;font-size:9px;font-weight:700;">${cam.camera_id.replace('CAM_', '')}</div>`,
-      });
-      L.marker([cam.lat, cam.lon], { icon: camIcon, zIndexOffset: 100 })
-        .bindPopup(
-          `<div style="font-size:12px;min-width:170px;">
-            <div style="font-weight:700;color:#f8fafc;">${cam.camera_id} · ${cam.name}</div>
-            <div style="color:#94a3b8;margin-top:2px;">Zone: ${cam.zone_type}</div>
-            <div style="margin-top:4px;">Env Risk: <strong>${cam.default_env_risk}</strong> · Obstruction: <strong>${cam.default_obstruction}</strong></div>
-          </div>`,
-        )
-        .addTo(group);
-    });
-
-    // 3. Truck Polylines & Numbered Stop Badges
-    if (fleetRoutes?.routes) {
-      fleetRoutes.routes.forEach((route) => {
-        const color = TRUCK_COLORS[route.truck_id] ?? '#38bdf8';
-        if (route.polyline && route.polyline.length > 1) {
-          L.polyline(route.polyline, {
-            color,
-            weight: 4,
-            opacity: 0.85,
-            dashArray: route.stops.length > 0 ? undefined : '6 6',
-          }).addTo(group);
-        }
-
-        // Numbered stop badges
-        route.stops.forEach((stop, index) => {
-          const cam = cameraMap.get(stop.camera_id);
-          if (!cam) return;
-          const badgeIcon = L.divIcon({
-            className: '',
-            iconSize: [22, 22],
-            iconAnchor: [-6, 22],
-            html: `<div style="width:20px;height:20px;border-radius:9999px;background:${color};color:#020617;font-weight:800;font-size:11px;display:flex;align-items:center;justify-content:center;border:2px solid #0f172a;box-shadow:0 2px 6px rgba(0,0,0,0.6);">${
-              index + 1
-            }</div>`,
-          });
-          L.marker([cam.lat, cam.lon], { icon: badgeIcon, zIndexOffset: 500 })
-            .on('click', () => onSelectRef.current(stop.incident_id))
-            .addTo(group);
-        });
-
-        // Animated truck marker
-        const startPos = interpolateAlongPolyline(route.polyline, progressRef.current);
-        const truckIcon = L.divIcon({
-          className: '',
-          iconSize: [30, 30],
-          iconAnchor: [15, 15],
-          html: `<div style="width:30px;height:30px;border-radius:9999px;background:#0f172a;border:2.5px solid ${color};color:${color};font-weight:800;font-size:10px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 12px ${color}80;">T${route.truck_id.slice(-1)}</div>`,
-        });
-        const marker = L.marker(startPos, { icon: truckIcon, zIndexOffset: 900 })
-          .bindPopup(
-            `<div style="font-size:12px;"><strong>${route.truck_id}</strong> (${route.truck_name})<br/>Stops: ${route.stops.length} · Load: ${route.load_kg} kg (${route.utilization_pct}%)</div>`,
-          )
-          .addTo(group);
-        truckMarkersRef.current[route.truck_id] = marker;
-      });
-    }
-
-    // 4. Incident Markers (color-coded by severity_tier / resolved)
-    incidents.forEach((inc) => {
-      const cam = cameraMap.get(inc.camera_id);
+    // Cases: draw the most important last so it sits on top.
+    const ordered = [...incidents].sort((a, b) => a.severity_score - b.severity_score);
+    ordered.forEach((inc) => {
+      const cam = camById.get(inc.camera_id);
       if (!cam) return;
-      const isResolved = inc.cleanup_status === 'resolved';
-      const isSelected = inc.event_id === selectedIncidentId;
-
-      let bg = '#3b82f6'; // low = blue
-      let ring = 'rgba(59,130,246,0.45)';
-      if (isResolved) {
-        bg = '#10b981'; // resolved = muted green
-        ring = 'rgba(16,185,129,0.25)';
-      } else if (inc.severity_tier === 'critical') {
-        bg = '#ef4444'; // critical = pulsing red
-        ring = 'rgba(239,68,68,0.6)';
-      } else if (inc.severity_tier === 'medium') {
-        bg = '#f59e0b'; // medium = amber
-        ring = 'rgba(245,158,11,0.5)';
-      }
-
-      const pulseHtml =
-        !isResolved && inc.severity_tier === 'critical'
-          ? `<div class="marker-pulse-critical" style="position:absolute;inset:-6px;border-radius:9999px;border:2px solid #ef4444;"></div>`
-          : '';
-
-      const selectedRing = isSelected
-        ? 'box-shadow:0 0 0 3px #ffffff, 0 0 16px ' + ring + ';'
-        : 'box-shadow:0 0 10px ' + ring + ';';
-
-      const incIcon = L.divIcon({
-        className: '',
-        iconSize: [24, 24],
-        iconAnchor: [12, 12],
-        html: `<div style="position:relative;width:24px;height:24px;display:flex;align-items:center;justify-content:center;">
-          ${pulseHtml}
-          <div style="width:18px;height:18px;border-radius:9999px;background:${bg};border:2px solid #0f172a;${selectedRing}opacity:${
-            isResolved ? 0.65 : 1
-          };"></div>
-        </div>`,
-      });
-
+      const stage = caseStage(inc);
+      const cleared = stage.stage === 'cleared';
+      const selected = inc.event_id === selectedIncidentId;
+      const cancelled = Boolean(stage.cancelled);
+      const pulse = pulsingIds.has(inc.event_id) && !cleared && !cancelled;
+      const fill = cleared || cancelled
+        ? C.surface()
+        : inc.severity_tier === 'critical'
+          ? C.critical()
+          : inc.severity_tier === 'medium'
+            ? C.medium()
+            : C.low();
+      const border = cleared ? C.cleared() : cancelled ? C.muted() : '#fff';
+      const outer = selected ? `box-shadow:0 0 0 2px #fff,0 0 0 4.5px ${ink};` : `box-shadow:0 0 0 1px ${ink}33;`;
+      const html = `<div style="position:relative;width:18px;height:18px;">
+          ${pulse ? '<span class="marker-pulse"></span>' : ''}
+          <span style="position:absolute;inset:0;border-radius:9999px;background:${fill};border:2px solid ${border};${outer}"></span>
+        </div>`;
+      const label = `${cam.name}: ${cleared ? 'cleared' : `${severityLabel(inc.severity_tier).toLowerCase()} ${Math.round(inc.severity_score)}`}, ${stage.label.toLowerCase()}`;
       L.marker([cam.lat, cam.lon], {
-        icon: incIcon,
-        zIndexOffset: isSelected ? 1000 : 700,
+        icon: L.divIcon({ className: '', iconSize: [18, 18], iconAnchor: [9 - fanOffset(inc.camera_id, inc.event_id), 9], html }),
+        zIndexOffset: selected ? 1000 : cleared ? 600 : 700,
+        title: label,
+        alt: label,
+        keyboard: true,
       })
         .on('click', () => onSelectRef.current(inc.event_id))
+        .on('keypress', (e: L.LeafletKeyboardEvent) => {
+          if (e.originalEvent.key === 'Enter') onSelectRef.current(inc.event_id);
+        })
         .addTo(group);
     });
-  }, [cameras, incidents, fleetRoutes, selectedIncidentId]);
 
-  // Smooth truck animation loop
+    if (!fittedRef.current && cameras.length) {
+      fittedRef.current = true;
+      const pts = cameras.map((c) => [c.lat, c.lon] as [number, number]).concat([DEPOT_POS]);
+      boundsRef.current = L.latLngBounds(pts);
+      map.invalidateSize({ animate: false });
+      map.fitBounds(boundsRef.current, { padding: [36, 36], animate: false });
+    }
+  }, [cameras, incidents, fleetRoutes, selectedIncidentId, pulsingIds, offline]);
+
+  // Centre on the selected case without changing zoom.
   useEffect(() => {
-    if (!animating || !fleetRoutes?.routes?.length) return;
-    const interval = window.setInterval(() => {
-      progressRef.current = (progressRef.current + 0.008) % 1;
-      fleetRoutes.routes.forEach((route) => {
-        const marker = truckMarkersRef.current[route.truck_id];
-        if (marker && route.polyline && route.polyline.length > 1 && route.stops.length > 0) {
-          const nextPos = interpolateAlongPolyline(route.polyline, progressRef.current);
-          marker.setLatLng(nextPos);
-        }
-      });
-    }, 80);
+    const map = mapRef.current;
+    if (!map || !selectedIncidentId) return;
+    const inc = incidents.find((i) => i.event_id === selectedIncidentId);
+    const cam = inc && cameras.find((c) => c.camera_id === inc.camera_id);
+    if (!cam) return;
+    // Only pan when the case is actually off-screen; panning for nothing pushes the network out of view.
+    if (!map.getBounds().pad(-0.03).contains([cam.lat, cam.lon])) {
+      map.panTo([cam.lat, cam.lon], { animate: !window.matchMedia('(prefers-reduced-motion: reduce)').matches });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedIncidentId]);
 
-    return () => window.clearInterval(interval);
-  }, [animating, fleetRoutes]);
+  const routes = fleetRoutes?.routes ?? [];
 
   return (
-    <div className="relative h-full min-h-[420px] w-full overflow-hidden rounded-2xl border border-slate-800 bg-slate-900">
+    <div ref={wrapRef} className="relative h-full min-h-[280px] w-full overflow-hidden bg-paper">
       <div ref={containerRef} className="h-full w-full" />
 
-      {/* Top-right Map Controls & Legend */}
-      <div className="pointer-events-auto absolute right-3 top-3 z-[400] flex flex-col items-end gap-2">
-        <button
-          type="button"
-          onClick={() => setAnimating((prev) => !prev)}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900/95 px-3 py-1.5 text-xs font-semibold text-slate-200 ring-1 ring-slate-700 backdrop-blur transition hover:bg-slate-800"
-        >
-          {animating ? <Pause className="h-3.5 w-3.5 text-cyan-300" /> : <Play className="h-3.5 w-3.5 text-emerald-300" />}
-          {animating ? 'Pause Fleet' : 'Play Fleet'}
-        </button>
+      {offline && tilesConfigured && (
+        <p className="absolute left-3 top-3 z-[400] max-w-[300px] rounded-case border border-rule bg-surface px-3 py-2 text-meta text-ink">
+          <span className="font-semibold">Street map unavailable offline.</span>{' '}
+          <span className="text-ink-muted">Zones, routes and cases are still current.</span>
+        </p>
+      )}
 
-        <div className="rounded-xl bg-slate-950/90 px-3 py-2 text-[11px] text-slate-300 ring-1 ring-slate-800 backdrop-blur">
-          <div className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 rounded-full bg-rose-500" /> Critical
-            <span className="ml-1.5 h-2.5 w-2.5 rounded-full bg-amber-500" /> Medium
-            <span className="ml-1.5 h-2.5 w-2.5 rounded-full bg-blue-500" /> Low
-            <span className="ml-1.5 h-2.5 w-2.5 rounded-full bg-emerald-500" /> Resolved
-          </div>
-          <div className="mt-1 flex items-center gap-3 text-slate-400">
-            <span className="inline-flex items-center gap-1">
-              <span className="inline-block h-0.5 w-3 bg-cyan-400" /> TRUCK-01
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <span className="inline-block h-0.5 w-3 bg-emerald-400" /> TRUCK-02
-            </span>
-          </div>
-        </div>
+      {/* Legend */}
+      <div className="absolute bottom-3 left-3 z-[400] rounded-case border border-rule bg-surface px-3 py-2 text-meta">
+        <ul className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          {(['critical', 'medium', 'low'] as const).map((t) => (
+            <li key={t} className="flex items-center gap-1.5">
+              <span
+                aria-hidden="true"
+                className={`h-2.5 w-2.5 rounded-full ${t === 'critical' ? 'bg-critical' : t === 'medium' ? 'bg-medium' : 'bg-low'}`}
+              />
+              {severityLabel(t)}
+            </li>
+          ))}
+          <li className="flex items-center gap-1.5">
+            <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full border-2 border-cleared bg-surface" />
+            Cleared
+          </li>
+        </ul>
+        {routes.length > 0 && (
+          <ul className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-rule pt-1.5">
+            {routes.map((r, i) => {
+              const s = truckStyle(r.truck_id, i);
+              return (
+                <li key={r.truck_id} className="flex items-center gap-1.5">
+                  <svg width="26" height="6" aria-hidden="true">
+                    <line
+                      x1="0"
+                      y1="3"
+                      x2="26"
+                      y2="3"
+                      stroke={s.color}
+                      strokeWidth="3"
+                      strokeDasharray={s.dashArray}
+                    />
+                  </svg>
+                  {s.label}
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </div>
     </div>
   );

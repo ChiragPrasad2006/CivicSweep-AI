@@ -17,8 +17,10 @@ venv/
 # ── Frontend ─────────────────────────────────────────────────────────────
 frontend/node_modules/
 frontend/dist/
+frontend/coverage/
 frontend/.env
 frontend/.env.local
+*.tsbuildinfo
 npm-debug.log*
 
 # ── Raw & Curated Datasets (Heavy Images — Keep Scripts & README) ────────
@@ -54,3 +56,4 @@ demo/staged_clips/*.mp4
 Thumbs.db
 *.log
 .tmp/
+.claude/
