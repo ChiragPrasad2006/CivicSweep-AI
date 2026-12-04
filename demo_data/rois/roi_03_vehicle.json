@@ -1,0 +1,22 @@
+{
+  "camera_id": "CAM_08",
+  "description": "Silk Board Junction no-dumping kerb zone beside vehicle",
+  "roi_polygon": [
+    [
+      0.45,
+      0.55
+    ],
+    [
+      0.95,
+      0.55
+    ],
+    [
+      0.95,
+      0.95
+    ],
+    [
+      0.45,
+      0.95
+    ]
+  ]
+}

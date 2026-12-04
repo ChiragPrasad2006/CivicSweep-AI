@@ -1,0 +1,34 @@
+# CivicSweep-AI Python Dependencies (Windows + RTX GPU + CPU PaddleOCR)
+# Note: setup_laptop.ps1 installs CUDA PyTorch (torch + torchvision) first from
+# https://download.pytorch.org/whl/cu126 (or cu128) so pip keeps the CUDA build
+# intact and never overwrites it with a CPU wheel.
+
+# --- Core Deep Learning & Vision ---
+torch>=2.5.0
+torchvision>=0.20.0
+ultralytics>=8.3.0
+lap>=0.5.12
+opencv-python>=4.10.0
+numpy>=2.0.0,<2.4.0
+pillow>=10.4.0
+scipy>=1.13.0
+pyyaml>=6.0.1
+
+# --- Indian ANPR OCR (strictly CPU PaddlePaddle so it never conflicts with CUDA PyTorch) ---
+paddlepaddle==3.3.1
+paddleocr==3.7.0
+
+# --- FastAPI Backend & WebSockets ---
+fastapi==0.115.12
+uvicorn[standard]==0.34.2
+pydantic>=2.10.0,<3.0.0
+httpx==0.28.1
+websockets>=14.0
+
+# --- OR-Tools VRP Routing ---
+ortools==9.15.6755
+
+# --- Charts & Testing ---
+matplotlib>=3.9.0
+pytest>=8.3.0
+pytest-asyncio>=0.25.0

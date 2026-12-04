@@ -295,7 +295,7 @@ def create_app(
             severity_tier=severity_tier,
             db_path=_db_path(),
         )
-        return {"incidents": items, "count": len(items)}
+        return {"incidents": [_with_media_urls(item) for item in items], "count": len(items)}
 
     @app.get("/api/incidents/{incident_id}", response_model=IncidentDetailOut)
     def incident_detail(incident_id: str) -> dict[str, Any]:

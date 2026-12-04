@@ -1,0 +1,77 @@
+{
+  "event_id": "demo_critical_cam08_silkboard",
+  "camera_id": "CAM_08",
+  "timestamp_sec": 3.4,
+  "trigger_path": "roi_drop_fallback",
+  "offender_vehicle_id": "veh_3",
+  "vehicle_class": "car",
+  "waste_class": "waste_pile",
+  "stage1_confidence": 0.5495180078124999,
+  "plate_text": "AP 40 A 5577",
+  "plate_status": "verified_format",
+  "ocr_confidence": 0.9995,
+  "selected_crops": [],
+  "raw_reads": [
+    {
+      "source_crop": "crop_000013",
+      "raw_text": "AP40A 5577",
+      "normalized_text": "AP40A5577",
+      "confidence": 0.9995,
+      "is_valid_format": true,
+      "valid_state_code": true,
+      "plate_bbox": [
+        147.42726135253906,
+        256.32220458984375,
+        257.20758056640625,
+        298.59295654296875
+      ],
+      "detector_conf": 0.5903,
+      "raw_crop_path": "C:\\Users\\Kmai1\\.gemini\\antigravity\\brain\\34362995-4105-4985-9387-9015decf84bd\\scratch\\_verify_s2\\evt_102_person_4\\plate_crops\\crop_000013_raw.jpg",
+      "enhanced_crop_path": "C:\\Users\\Kmai1\\.gemini\\antigravity\\brain\\34362995-4105-4985-9387-9015decf84bd\\scratch\\_verify_s2\\evt_102_person_4\\plate_crops\\crop_000013_enhanced.jpg"
+    },
+    {
+      "source_crop": "crop_000019",
+      "raw_text": "AP40A 5577",
+      "normalized_text": "AP40A5577",
+      "confidence": 0.9992,
+      "is_valid_format": true,
+      "valid_state_code": true,
+      "plate_bbox": [
+        147.39996337890625,
+        256.3179626464844,
+        257.2172546386719,
+        298.610595703125
+      ],
+      "detector_conf": 0.5897,
+      "raw_crop_path": "C:\\Users\\Kmai1\\.gemini\\antigravity\\brain\\34362995-4105-4985-9387-9015decf84bd\\scratch\\_verify_s2\\evt_102_person_4\\plate_crops\\crop_000019_raw.jpg",
+      "enhanced_crop_path": "C:\\Users\\Kmai1\\.gemini\\antigravity\\brain\\34362995-4105-4985-9387-9015decf84bd\\scratch\\_verify_s2\\evt_102_person_4\\plate_crops\\crop_000019_enhanced.jpg"
+    },
+    {
+      "source_crop": "crop_000045",
+      "raw_text": "AP40A 5577",
+      "normalized_text": "AP40A5577",
+      "confidence": 0.999,
+      "is_valid_format": true,
+      "valid_state_code": true,
+      "plate_bbox": [
+        147.42642211914062,
+        256.3217468261719,
+        257.2182312011719,
+        298.6055908203125
+      ],
+      "detector_conf": 0.5898,
+      "raw_crop_path": "C:\\Users\\Kmai1\\.gemini\\antigravity\\brain\\34362995-4105-4985-9387-9015decf84bd\\scratch\\_verify_s2\\evt_102_person_4\\plate_crops\\crop_000045_raw.jpg",
+      "enhanced_crop_path": "C:\\Users\\Kmai1\\.gemini\\antigravity\\brain\\34362995-4105-4985-9387-9015decf84bd\\scratch\\_verify_s2\\evt_102_person_4\\plate_crops\\crop_000045_enhanced.jpg"
+    }
+  ],
+  "stage2_latency_ms": 19129.23,
+  "masked_keyframes": {
+    "pre_throw": "outputs/stage2_incidents/demo_critical_cam08_silkboard/masked_keyframes/pre_throw.jpg",
+    "mid_throw": "outputs/stage2_incidents/demo_critical_cam08_silkboard/masked_keyframes/mid_throw.jpg",
+    "post_throw": "outputs/stage2_incidents/demo_critical_cam08_silkboard/masked_keyframes/post_throw.jpg"
+  },
+  "best_plate_crop": "outputs/stage2_incidents/demo_critical_cam08_silkboard/plate_crops/best_plate_enhanced.jpg",
+  "clip_buffer_mp4": "outputs/stage2_incidents/demo_critical_cam08_silkboard/clip_buffer.mp4",
+  "verification_status": "awaiting_verification",
+  "disclaimer": "Suspected illegal dumping - requires human administrator verification prior to enforcement."
+}

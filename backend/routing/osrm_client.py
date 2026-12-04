@@ -162,7 +162,14 @@ class OSRMClient:
             key = f"{min(ia, ib)}-{max(ia, ib)}"
             poly = cached.get(key)
             if poly:
-                return [list(p) for p in poly]
+                pts = [list(p) for p in (reversed(poly) if ia > ib else poly)]
+                start = [float(a[0]), float(a[1])]
+                end = [float(b[0]), float(b[1])]
+                if not pts or abs(pts[0][0] - start[0]) > 1e-5 or abs(pts[0][1] - start[1]) > 1e-5:
+                    pts.insert(0, start)
+                if abs(pts[-1][0] - end[0]) > 1e-5 or abs(pts[-1][1] - end[1]) > 1e-5:
+                    pts.append(end)
+                return pts
         if self.allow_network:
             poly = self._osrm_route(a, b)
             if poly is not None:

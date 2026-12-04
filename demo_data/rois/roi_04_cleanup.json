@@ -1,0 +1,22 @@
+{
+  "camera_id": "CAM_08",
+  "description": "Post-cleanup road verification zone (< 5% waste coverage)",
+  "roi_polygon": [
+    [
+      0.1,
+      0.45
+    ],
+    [
+      0.88,
+      0.45
+    ],
+    [
+      0.88,
+      0.95
+    ],
+    [
+      0.1,
+      0.95
+    ]
+  ]
+}

@@ -172,8 +172,8 @@ def render_routing_comparison(benchmark: dict[str, Any], out_path: Path) -> Path
         },
     ]
 
-    fig, axes = plt.subplots(2, 2, figsize=(11, 6.8), dpi=DPI)
-    fig.subplots_adjust(left=0.07, right=0.98, top=0.84, bottom=0.19, hspace=0.62, wspace=0.28)
+    fig, axes = plt.subplots(2, 2, figsize=(11, 7.2), dpi=DPI)
+    fig.subplots_adjust(left=0.07, right=0.98, top=0.79, bottom=0.14, hspace=0.58, wspace=0.28)
 
     for ax, metric in zip(axes.flat, metrics):
         values = [metric["fixed"], metric["dynamic"]]
@@ -236,7 +236,7 @@ def render_routing_comparison(benchmark: dict[str, Any], out_path: Path) -> Path
     fig.legend(
         handles=handles,
         loc="upper center",
-        bbox_to_anchor=(0.5, 0.915),
+        bbox_to_anchor=(0.5, 0.925),
         ncol=2,
         frameon=False,
         labelcolor=TEXT,

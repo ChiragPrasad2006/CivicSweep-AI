@@ -1,0 +1,22 @@
+{
+  "camera_id": "CAM_04",
+  "description": "Roadside kerb dump zone for trimmed video_02.mp4",
+  "roi_polygon": [
+    [
+      0.05,
+      0.42
+    ],
+    [
+      0.52,
+      0.42
+    ],
+    [
+      0.55,
+      0.92
+    ],
+    [
+      0.03,
+      0.92
+    ]
+  ]
+}

@@ -41,6 +41,9 @@ models/baselines/
 runs/
 
 # ── Runtime Outputs & Temp Media (Keep Verified Demo Assets) ─────────────
+# Note: demo_data/, requirements.txt, setup_laptop.ps1, LAPTOP_DAY_GUIDE.md,
+# models/trained/*.pt (<25 MB), backend/data/bengaluru_osrm_cache.json, and
+# outputs/pitch_charts/ remain tracked.
 outputs/*.db
 outputs/*.db-wal
 outputs/*.db-shm
@@ -50,6 +53,7 @@ outputs/stage1_events/*
 outputs/stage2_incidents/*
 !outputs/stage2_incidents/evt_4_person_1/
 demo/staged_clips/*.mp4
+outputs/demo_pack/
 
 # ── OS & Editor Noise ────────────────────────────────────────────────────
 .DS_Store

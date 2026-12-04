@@ -53,7 +53,16 @@ Set-StrictMode -Version Latest
 $RepoRoot = Split-Path -Parent $MyInvocation.MyCommand.Definition
 Set-Location $RepoRoot
 
-$PythonExe = 'D:\MLops\.venv\Scripts\python.exe'
+$LocalVenvPython = Join-Path $RepoRoot '.venv\Scripts\python.exe'
+$FallbackPython = 'D:\MLops\.venv\Scripts\python.exe'
+if (Test-Path $LocalVenvPython) {
+    $PythonExe = $LocalVenvPython
+} elseif (Test-Path $FallbackPython) {
+    $PythonExe = $FallbackPython
+} else {
+    Write-Error "Python interpreter not found at $LocalVenvPython or $FallbackPython. Run .\setup_laptop.ps1 first."
+    exit 1
+}
 $FrontendDir = Join-Path $RepoRoot 'frontend'
 $BackendUrl = "http://127.0.0.1:$BackendPort"
 
@@ -252,14 +261,11 @@ try {
     Write-Host "   Backend   : $BackendUrl/api/health" -ForegroundColor Green
     Write-Host '  ------------------------------------------------------------------' -ForegroundColor DarkCyan
     Write-Host ''
-    Write-Host '  Start the interactive 5-beat judge demo in a SECOND terminal:' -ForegroundColor Cyan
-    Write-Host "   & '$PythonExe' -m demo.run_demo_scenario --mode rehearsal --interactive" -ForegroundColor White
+    Write-Host '  Start the live stage controller in a SECOND terminal:' -ForegroundColor Cyan
+    Write-Host "   & '$PythonExe' -m demo.live_stage_controller --api-url $BackendUrl --warmup" -ForegroundColor White
     Write-Host ''
-    Write-Host '  Live-video variant (staged clips in demo\staged_clips):' -ForegroundColor DarkGray
-    Write-Host "   & '$PythonExe' -m demo.run_demo_scenario --mode live-video --interactive ``" -ForegroundColor DarkGray
-    Write-Host "       --passerby-video demo\staged_clips\passerby.mp4 ``" -ForegroundColor DarkGray
-    Write-Host "       --dump-video demo\staged_clips\dump.mp4 ``" -ForegroundColor DarkGray
-    Write-Host "       --cleanup-video demo\staged_clips\cleanup.mp4" -ForegroundColor DarkGray
+    Write-Host '  Or run the scripted 5-beat rehearsal demo:' -ForegroundColor DarkGray
+    Write-Host "   & '$PythonExe' -m demo.run_demo_scenario --mode rehearsal --interactive" -ForegroundColor DarkGray
     Write-Host ''
     Write-Host '  Press Ctrl+C here to stop both services.' -ForegroundColor Yellow
     Write-Host ''

@@ -1,0 +1,215 @@
+{
+  "description": "Internally consistent Bengaluru BBMP shift seed data for CivicSweep-AI live demo",
+  "baseline_incidents": [
+    {
+      "event_id": "demo_baseline_cam02_whitefield",
+      "camera_id": "CAM_02",
+      "trigger_path": "roi_drop_fallback",
+      "offender_vehicle_id": "veh_cam02_auto",
+      "vehicle_class": "auto_rickshaw",
+      "waste_class": "garbage_bag",
+      "stage1_confidence": 0.84,
+      "plate_text": "AP 31 TE 0962",
+      "plate_status": "verified_format",
+      "ocr_confidence": 0.9925,
+      "accumulation_override": 65.0,
+      "hours_ago": 5.0,
+      "waste_boxes": [
+        [
+          0.15,
+          0.55,
+          0.8,
+          0.93
+        ]
+      ],
+      "best_plate_crop": "outputs/stage2_incidents/demo_baseline_cam02_whitefield/plate_crops/AP_31_TE_0962_enhanced.jpg",
+      "masked_keyframes": {
+        "pre_throw": "outputs/stage2_incidents/demo_baseline_cam02_whitefield/masked_keyframes/pre_throw.jpg",
+        "mid_throw": "outputs/stage2_incidents/demo_baseline_cam02_whitefield/masked_keyframes/mid_throw.jpg",
+        "post_throw": "outputs/stage2_incidents/demo_baseline_cam02_whitefield/masked_keyframes/post_throw.jpg"
+      }
+    },
+    {
+      "event_id": "demo_baseline_cam04_koramangala",
+      "camera_id": "CAM_04",
+      "trigger_path": "roi_drop_fallback",
+      "offender_vehicle_id": null,
+      "vehicle_class": null,
+      "waste_class": "loose_litter",
+      "stage1_confidence": 0.72,
+      "plate_text": null,
+      "plate_status": "pedestrian_no_vehicle",
+      "ocr_confidence": 0.0,
+      "accumulation_override": 32.0,
+      "hours_ago": 1.5,
+      "waste_boxes": [
+        [
+          0.2,
+          0.62,
+          0.68,
+          0.88
+        ]
+      ],
+      "best_plate_crop": null,
+      "masked_keyframes": {
+        "pre_throw": "outputs/stage2_incidents/demo_baseline_cam04_koramangala/masked_keyframes/pre_throw.jpg",
+        "mid_throw": "outputs/stage2_incidents/demo_baseline_cam04_koramangala/masked_keyframes/mid_throw.jpg",
+        "post_throw": "outputs/stage2_incidents/demo_baseline_cam04_koramangala/masked_keyframes/post_throw.jpg"
+      }
+    }
+  ],
+  "critical_incident": {
+    "event_id": "demo_critical_cam08_silkboard",
+    "camera_id": "CAM_08",
+    "trigger_path": "roi_drop_fallback",
+    "offender_vehicle_id": "veh_3",
+    "vehicle_class": "car",
+    "waste_class": "waste_pile",
+    "stage1_confidence": 0.5495180078124999,
+    "plate_text": "AP 40 A 5577",
+    "plate_status": "verified_format",
+    "ocr_confidence": 0.9995,
+    "accumulation_override": 92.0,
+    "hours_ago": 10.0,
+    "waste_boxes": [
+      [
+        0.45,
+        0.56,
+        0.92,
+        0.94
+      ]
+    ],
+    "best_plate_crop": "outputs/stage2_incidents/demo_critical_cam08_silkboard/plate_crops/best_plate_enhanced.jpg",
+    "clip_buffer_mp4": "outputs/stage2_incidents/demo_critical_cam08_silkboard/clip_buffer.mp4",
+    "masked_keyframes": {
+      "pre_throw": "outputs/stage2_incidents/demo_critical_cam08_silkboard/masked_keyframes/pre_throw.jpg",
+      "mid_throw": "outputs/stage2_incidents/demo_critical_cam08_silkboard/masked_keyframes/mid_throw.jpg",
+      "post_throw": "outputs/stage2_incidents/demo_critical_cam08_silkboard/masked_keyframes/post_throw.jpg"
+    }
+  },
+  "verification_log": {
+    "videos": {
+      "01_passerby_clean.mp4": {
+        "triggers": [],
+        "exported_count": 0
+      },
+      "02_pedestrian_dump.mp4": {
+        "triggers": [
+          {
+            "frame": 94,
+            "timestamp_sec": 3.133,
+            "trigger_path": "roi_drop_fallback",
+            "person_id": "person_2",
+            "vehicle_id": "veh_9",
+            "vehicle_class": "truck",
+            "waste_class": "loose_litter",
+            "confidence": 0.7053
+          }
+        ],
+        "exported_count": 1
+      },
+      "03_vehicle_dump.mp4": {
+        "triggers": [
+          {
+            "frame": 102,
+            "timestamp_sec": 3.4,
+            "trigger_path": "roi_drop_fallback",
+            "person_id": "person_4",
+            "vehicle_id": "veh_3",
+            "vehicle_class": "car",
+            "waste_class": "loose_litter",
+            "confidence": 0.5495
+          }
+        ],
+        "exported_count": 1,
+        "stage2": {
+          "event_id": "evt_102_person_4",
+          "vehicle_class": "car",
+          "plate_text": "AP 40 A 5577",
+          "plate_status": "verified_format",
+          "ocr_confidence": 0.9995,
+          "best_plate_crop": "C:\\Users\\Kmai1\\.gemini\\antigravity\\brain\\34362995-4105-4985-9387-9015decf84bd\\scratch\\_verify_s2\\evt_102_person_4\\plate_crops\\crop_000013_enhanced.jpg"
+        }
+      },
+      "04_post_cleanup_clean.mp4": {
+        "camera_id": "CAM_08",
+        "samples": 12,
+        "coverage_pct": 0.2115,
+        "boxes_detected": 2,
+        "roi_polygon": [
+          [
+            0.1,
+            0.45
+          ],
+          [
+            0.88,
+            0.45
+          ],
+          [
+            0.88,
+            0.95
+          ],
+          [
+            0.1,
+            0.95
+          ]
+        ]
+      }
+    },
+    "plates": [
+      {
+        "filename": "AP_31_TE_0962.jpg",
+        "detected_plate": "AP 31 TE 0962",
+        "confidence": 0.9925,
+        "rto_valid": true,
+        "latency_ms": 5090.5
+      },
+      {
+        "filename": "AP_39_WC_1223.jpg",
+        "detected_plate": "AP 39 WC 1223",
+        "confidence": 0.9998,
+        "rto_valid": true,
+        "latency_ms": 2158.1
+      },
+      {
+        "filename": "AP_40_A_5577.jpg",
+        "detected_plate": "AP 40 A 5577",
+        "confidence": 0.9994,
+        "rto_valid": true,
+        "latency_ms": 1952.9
+      }
+    ],
+    "severity": {
+      "low.jpg": {
+        "A_coverage_pct": 12.16,
+        "D_hours": 1.0,
+        "E_env_risk": 25.0,
+        "O_obstruction": 35.0,
+        "P_score": 18.34,
+        "tier": "low",
+        "est_waste_kg": 113.9,
+        "boxes": 1
+      },
+      "medium.jpg": {
+        "A_coverage_pct": 36.35,
+        "D_hours": 6.0,
+        "E_env_risk": 55.0,
+        "O_obstruction": 70.0,
+        "P_score": 50.22,
+        "tier": "medium",
+        "est_waste_kg": 468.1,
+        "boxes": 2
+      },
+      "critical.jpg": {
+        "A_coverage_pct": 94.0,
+        "D_hours": 10.0,
+        "E_env_risk": 80.0,
+        "O_obstruction": 100.0,
+        "P_score": 89.73,
+        "tier": "critical",
+        "est_waste_kg": 1200.0,
+        "boxes": 1
+      }
+    }
+  }
+}
