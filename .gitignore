@@ -50,6 +50,8 @@ outputs/stage1_events/*
 outputs/stage2_incidents/*
 !outputs/stage2_incidents/evt_4_person_1/
 demo/staged_clips/*.mp4
+outputs/demo_pack/tmp_segments/
+outputs/demo_pack/frontend_capture/
 
 # ── OS & Editor Noise ────────────────────────────────────────────────────
 .DS_Store

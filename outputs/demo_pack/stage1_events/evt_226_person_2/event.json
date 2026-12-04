@@ -1,0 +1,203 @@
+{
+  "event_id": "evt_226_person_2",
+  "camera_id": "CAM_01",
+  "timestamp_sec": 3.8283300460223537,
+  "trigger_frame_idx": 226,
+  "trigger_path": "active_toss",
+  "confidence": 0.6524579296875,
+  "offender_person_id": "person_2",
+  "offender_vehicle_id": "veh_8",
+  "vehicle_class": "truck",
+  "waste_class": "loose_litter",
+  "roi_polygon": [
+    [
+      42.0,
+      201.0
+    ],
+    [
+      441.0,
+      201.0
+    ],
+    [
+      466.0,
+      440.0
+    ],
+    [
+      25.0,
+      440.0
+    ]
+  ],
+  "keyframes": {
+    "pre_throw": "outputs\\demo_pack\\stage1_events\\evt_226_person_2\\keyframes\\pre_throw.jpg",
+    "mid_throw": "outputs\\demo_pack\\stage1_events\\evt_226_person_2\\keyframes\\mid_throw.jpg",
+    "post_throw": "outputs\\demo_pack\\stage1_events\\evt_226_person_2\\keyframes\\post_throw.jpg"
+  },
+  "offender_vehicle_crops": [
+    {
+      "path": "outputs\\demo_pack\\stage1_events\\evt_226_person_2\\offender_vehicle_crops\\crop_000158.jpg",
+      "frame_idx": 158,
+      "timestamp_sec": 2.6764431295200524,
+      "bbox": [
+        0.6078935861587524,
+        74.28199005126953,
+        122.18648529052734,
+        241.78062438964844
+      ]
+    },
+    {
+      "path": "outputs\\demo_pack\\stage1_events\\evt_226_person_2\\offender_vehicle_crops\\crop_000161.jpg",
+      "frame_idx": 161,
+      "timestamp_sec": 2.7272616699539776,
+      "bbox": [
+        1.0152528285980225,
+        74.37910461425781,
+        123.28356170654297,
+        242.66148376464844
+      ]
+    },
+    {
+      "path": "outputs\\demo_pack\\stage1_events\\evt_226_person_2\\offender_vehicle_crops\\crop_000164.jpg",
+      "frame_idx": 164,
+      "timestamp_sec": 2.7780802103879023,
+      "bbox": [
+        1.364399790763855,
+        74.25054168701172,
+        124.65276336669922,
+        243.47695922851562
+      ]
+    },
+    {
+      "path": "outputs\\demo_pack\\stage1_events\\evt_226_person_2\\offender_vehicle_crops\\crop_000167.jpg",
+      "frame_idx": 167,
+      "timestamp_sec": 2.8288987508218275,
+      "bbox": [
+        1.145832896232605,
+        74.7848129272461,
+        124.40680694580078,
+        243.36129760742188
+      ]
+    },
+    {
+      "path": "outputs\\demo_pack\\stage1_events\\evt_226_person_2\\offender_vehicle_crops\\crop_000170.jpg",
+      "frame_idx": 170,
+      "timestamp_sec": 2.8797172912557527,
+      "bbox": [
+        0.0,
+        73.60955810546875,
+        122.49297332763672,
+        242.5314178466797
+      ]
+    },
+    {
+      "path": "outputs\\demo_pack\\stage1_events\\evt_226_person_2\\offender_vehicle_crops\\crop_000176.jpg",
+      "frame_idx": 176,
+      "timestamp_sec": 2.9813543721236027,
+      "bbox": [
+        1.0856294631958008,
+        72.700927734375,
+        123.87689971923828,
+        240.30490112304688
+      ]
+    },
+    {
+      "path": "outputs\\demo_pack\\stage1_events\\evt_226_person_2\\offender_vehicle_crops\\crop_000179.jpg",
+      "frame_idx": 179,
+      "timestamp_sec": 3.032172912557528,
+      "bbox": [
+        2.0013985633850098,
+        73.82505798339844,
+        125.9717788696289,
+        241.21604919433594
+      ]
+    },
+    {
+      "path": "outputs\\demo_pack\\stage1_events\\evt_226_person_2\\offender_vehicle_crops\\crop_000183.jpg",
+      "frame_idx": 183,
+      "timestamp_sec": 3.0999309664694277,
+      "bbox": [
+        2.102781057357788,
+        74.24433135986328,
+        127.81452941894531,
+        241.86778259277344
+      ]
+    },
+    {
+      "path": "outputs\\demo_pack\\stage1_events\\evt_226_person_2\\offender_vehicle_crops\\crop_000186.jpg",
+      "frame_idx": 186,
+      "timestamp_sec": 3.150749506903353,
+      "bbox": [
+        1.5226435661315918,
+        74.23612213134766,
+        128.2134246826172,
+        242.11148071289062
+      ]
+    },
+    {
+      "path": "outputs\\demo_pack\\stage1_events\\evt_226_person_2\\offender_vehicle_crops\\crop_000189.jpg",
+      "frame_idx": 189,
+      "timestamp_sec": 3.201568047337278,
+      "bbox": [
+        0.014856281690299511,
+        74.27588653564453,
+        129.0818634033203,
+        245.2813262939453
+      ]
+    },
+    {
+      "path": "outputs\\demo_pack\\stage1_events\\evt_226_person_2\\offender_vehicle_crops\\crop_000198.jpg",
+      "frame_idx": 198,
+      "timestamp_sec": 3.354023668639053,
+      "bbox": [
+        3.17132568359375,
+        72.83451843261719,
+        112.5399398803711,
+        216.1232452392578
+      ]
+    },
+    {
+      "path": "outputs\\demo_pack\\stage1_events\\evt_226_person_2\\offender_vehicle_crops\\crop_000201.jpg",
+      "frame_idx": 201,
+      "timestamp_sec": 3.404842209072978,
+      "bbox": [
+        1.928377389907837,
+        72.7469711303711,
+        114.08193969726562,
+        216.664794921875
+      ]
+    },
+    {
+      "path": "outputs\\demo_pack\\stage1_events\\evt_226_person_2\\offender_vehicle_crops\\crop_000205.jpg",
+      "frame_idx": 205,
+      "timestamp_sec": 3.4726002629848782,
+      "bbox": [
+        0.0,
+        72.35289764404297,
+        116.25963592529297,
+        225.30349731445312
+      ]
+    },
+    {
+      "path": "outputs\\demo_pack\\stage1_events\\evt_226_person_2\\offender_vehicle_crops\\crop_000221.jpg",
+      "frame_idx": 221,
+      "timestamp_sec": 3.7436324786324784,
+      "bbox": [
+        0.0,
+        74.80976867675781,
+        134.1119842529297,
+        261.1951904296875
+      ]
+    },
+    {
+      "path": "outputs\\demo_pack\\stage1_events\\evt_226_person_2\\offender_vehicle_crops\\crop_000226.jpg",
+      "frame_idx": 226,
+      "timestamp_sec": 3.8283300460223537,
+      "bbox": [
+        0.0,
+        74.81021118164062,
+        134.48800659179688,
+        259.64849853515625
+      ]
+    }
+  ],
+  "clip_buffer": "outputs\\demo_pack\\stage1_events\\evt_226_person_2\\clip_buffer.mp4"
+}

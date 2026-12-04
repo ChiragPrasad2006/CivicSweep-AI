@@ -1,0 +1,60 @@
+{
+  "event_id": "evt_69_person_1",
+  "camera_id": "CAM_01",
+  "timestamp_sec": 1.168826429980276,
+  "trigger_frame_idx": 69,
+  "trigger_path": "roi_drop_fallback",
+  "confidence": 0.6732825390625,
+  "offender_person_id": "person_1",
+  "offender_vehicle_id": "veh_4",
+  "vehicle_class": "bus",
+  "waste_class": "garbage_bag",
+  "roi_polygon": [
+    [
+      42.0,
+      201.0
+    ],
+    [
+      441.0,
+      201.0
+    ],
+    [
+      466.0,
+      440.0
+    ],
+    [
+      25.0,
+      440.0
+    ]
+  ],
+  "keyframes": {
+    "pre_throw": "outputs\\demo_pack\\stage1_events\\evt_69_person_1\\keyframes\\pre_throw.jpg",
+    "mid_throw": "outputs\\demo_pack\\stage1_events\\evt_69_person_1\\keyframes\\mid_throw.jpg",
+    "post_throw": "outputs\\demo_pack\\stage1_events\\evt_69_person_1\\keyframes\\post_throw.jpg"
+  },
+  "offender_vehicle_crops": [
+    {
+      "path": "outputs\\demo_pack\\stage1_events\\evt_69_person_1\\offender_vehicle_crops\\crop_000068.jpg",
+      "frame_idx": 68,
+      "timestamp_sec": 1.1518869165023011,
+      "bbox": [
+        399.5435485839844,
+        126.8487548828125,
+        613.6840209960938,
+        478.0
+      ]
+    },
+    {
+      "path": "outputs\\demo_pack\\stage1_events\\evt_69_person_1\\offender_vehicle_crops\\crop_000069.jpg",
+      "frame_idx": 69,
+      "timestamp_sec": 1.168826429980276,
+      "bbox": [
+        400.46173095703125,
+        126.79773712158203,
+        614.6036376953125,
+        478.0
+      ]
+    }
+  ],
+  "clip_buffer": "outputs\\demo_pack\\stage1_events\\evt_69_person_1\\clip_buffer.mp4"
+}
