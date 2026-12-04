@@ -50,13 +50,23 @@ def _normalize_media_rel_path(path: str) -> str:
 
 
 def _media_url_for_event(event_id: str, rel_path: str) -> Optional[str]:
-    """URL under /media/incidents when the asset lives inside the mounted dir."""
+    """URL under /media/incidents when the asset lives inside a known incident dir."""
     rel = _normalize_media_rel_path(rel_path)
-    marker = f"stage2_incidents/{event_id}/"
-    idx = rel.find(marker)
-    if idx >= 0:
-        return f"/media/incidents/{event_id}/" + rel[idx + len(marker):]
+    for marker in (f"stage2_incidents/{event_id}/", f"demo_data/incidents/{event_id}/"):
+        idx = rel.find(marker)
+        if idx >= 0:
+            suffix = rel[idx + len(marker):].lstrip("/")
+            if suffix and ".." not in Path(suffix).parts:
+                return f"/media/incidents/{event_id}/{suffix}"
     return None
+
+
+class _MultiDirStaticFiles(StaticFiles):
+    """Serve incident media from outputs/stage2_incidents with demo_data fallback."""
+
+    def __init__(self, directories: list[Path]) -> None:
+        super().__init__(directory=str(directories[0]))
+        self.all_directories = [str(d) for d in directories]
 
 
 def _incident_media_urls(incident: dict[str, Any]) -> dict[str, Any]:
@@ -137,7 +147,11 @@ def create_app(
 
     media_dir = config.STAGE2_INCIDENTS_DIR
     media_dir.mkdir(parents=True, exist_ok=True)
-    app.mount("/media/incidents", StaticFiles(directory=str(media_dir)), name="incidents_media")
+    demo_media_dir = config.ROOT_DIR / "demo_data" / "incidents"
+    media_dirs = [media_dir]
+    if demo_media_dir.is_dir():
+        media_dirs.append(demo_media_dir)
+    app.mount("/media/incidents", _MultiDirStaticFiles(media_dirs), name="incidents_media")
 
     # ------------------------------------------------------------------
     # Routing helpers
@@ -153,7 +167,7 @@ def create_app(
         return IncidentStop(
             incident_id=incident["event_id"],
             camera_id=incident.get("camera_id") or "UNKNOWN",
-            location_name=camera["name"] if camera else incident.get("camera_id", "Unknown"),
+            location_name=camera["name"] if camera else (incident.get("camera_id") or "Unknown"),
             lat=float(lat),
             lon=float(lon),
             severity_score=float(incident.get("severity_score") or 0.0),
@@ -202,13 +216,28 @@ def create_app(
         payload = request.report_payload()
         report: dict[str, Any] = {}
         if request.report_path:
-            path = Path(request.report_path)
-            if not path.is_absolute():
-                path = config.ROOT_DIR / request.report_path
-            if not path.exists():
+            raw_path = Path(request.report_path)
+            root_dir = config.ROOT_DIR.resolve()
+            allowed_roots = (
+                config.OUTPUTS_DIR.resolve(),
+                (root_dir / "demo_data").resolve(),
+            )
+            candidate = raw_path if raw_path.is_absolute() else (root_dir / raw_path)
+            try:
+                resolved = candidate.resolve()
+            except OSError as exc:
+                raise HTTPException(status_code=400, detail=f"invalid report_path: {exc}") from exc
+            if not any(resolved.is_relative_to(base) for base in allowed_roots):
+                raise HTTPException(
+                    status_code=400,
+                    detail="invalid report_path: must resolve inside outputs/ or demo_data/",
+                )
+            if resolved.suffix.lower() != ".json":
+                raise HTTPException(status_code=400, detail="invalid report_path: must be a .json file")
+            if not resolved.is_file():
                 raise HTTPException(status_code=404, detail=f"report_path not found: {request.report_path}")
             try:
-                report = json.loads(path.read_text(encoding="utf-8"))
+                report = json.loads(resolved.read_text(encoding="utf-8-sig"))
             except (OSError, ValueError) as exc:
                 raise HTTPException(status_code=400, detail=f"invalid report JSON: {exc}") from exc
 
@@ -399,7 +428,7 @@ def create_app(
         bench_path = config.OUTPUTS_DIR / "phase4_routing_benchmark.json"
         if not bench_path.exists():
             raise HTTPException(status_code=404, detail="benchmark report not generated yet")
-        return json.loads(bench_path.read_text(encoding="utf-8"))
+        return json.loads(bench_path.read_text(encoding="utf-8-sig"))
 
     @app.post("/api/demo/reset")
     async def demo_reset() -> dict[str, Any]:

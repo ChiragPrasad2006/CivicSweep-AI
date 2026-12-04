@@ -619,3 +619,36 @@ def test_analytics_benchmark_endpoint(client):
     assert "fixed_total_distance_km" in body
     assert "dynamic_total_distance_km" in body
     assert "critical_time_saved_pct" in body
+
+
+def test_ingest_rejects_path_traversal(client):
+    for bad in ("../../etc/passwd", "../README.md", "backend/config.py", "/etc/hosts"):
+        r = client.post("/api/incidents/ingest", json={"report_path": bad})
+        assert r.status_code == 400, f"expected 400 for {bad!r}, got {r.status_code}: {r.text}"
+
+
+def test_media_serves_demo_data_incidents_fallback(client):
+    from backend.app import _media_url_for_event
+
+    assert (
+        _media_url_for_event(
+            "demo_critical_cam08_silkboard",
+            "demo_data/incidents/demo_critical_cam08_silkboard/clip_buffer.mp4",
+        )
+        == "/media/incidents/demo_critical_cam08_silkboard/clip_buffer.mp4"
+    )
+    assert (
+        _media_url_for_event(
+            "demo_critical_cam08_silkboard",
+            "demo_data/incidents/demo_critical_cam08_silkboard/../../secret.txt",
+        )
+        is None
+    )
+
+    clip = client.get("/media/incidents/demo_critical_cam08_silkboard/clip_buffer.mp4")
+    assert clip.status_code == 200
+    img = client.get(
+        "/media/incidents/demo_baseline_cam02_whitefield/plate_crops/AP_31_TE_0962_enhanced.jpg"
+    )
+    assert img.status_code == 200
+    assert img.headers["content-type"].startswith("image/")

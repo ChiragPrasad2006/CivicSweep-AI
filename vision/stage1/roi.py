@@ -51,13 +51,13 @@ class NoDumpingROI:
         frame_size: Optional[tuple[int, int]] = None,
     ) -> NoDumpingROI:
         path = Path(json_path)
-        with path.open("r", encoding="utf-8") as f:
+        with path.open("r", encoding="utf-8-sig") as f:
             data = json.load(f)
 
         if isinstance(data, dict):
-            if "polygon" in data:
+            if "polygon" in data and data["polygon"] is not None:
                 raw_poly = data["polygon"]
-            elif "roi_polygon" in data:
+            elif "roi_polygon" in data and data["roi_polygon"] is not None:
                 raw_poly = data["roi_polygon"]
             else:
                 raise ValueError(
@@ -67,6 +67,9 @@ class NoDumpingROI:
             raw_poly = data
         else:
             raise ValueError(f"Invalid JSON data in {path}: expected dict or list")
+
+        if not isinstance(raw_poly, list):
+            raise ValueError(f"ROI polygon in {path} must be a list of [x, y] points")
 
         coords = [(float(pt[0]), float(pt[1])) for pt in raw_poly]
         return cls(normalized_polygon=coords, margin_px=margin_px, frame_size=frame_size)

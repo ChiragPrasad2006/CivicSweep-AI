@@ -196,7 +196,7 @@ export function CaseInspector({ incident, camera, onClose, onVerify, onResolve }
               >
                 <span className="inline-flex items-center gap-2">
                   <X className="h-4 w-4" aria-hidden="true" />
-                  {submitting === 'reject' ? 'Rejectingâ€¦' : 'Reject'}
+                  {submitting === 'reject' ? 'Rejecting…' : 'Reject'}
                 </span>
                 <Kbd>R</Kbd>
               </button>
@@ -208,7 +208,7 @@ export function CaseInspector({ incident, camera, onClose, onVerify, onResolve }
               >
                 <span className="inline-flex items-center gap-2">
                   <Check className="h-4 w-4" aria-hidden="true" />
-                  {submitting === 'approve' ? 'Approvingâ€¦' : 'Approve enforcement'}
+                  {submitting === 'approve' ? 'Approving…' : 'Approve enforcement'}
                 </span>
                 <Kbd>A</Kbd>
               </button>
@@ -265,7 +265,7 @@ export function CaseInspector({ incident, camera, onClose, onVerify, onResolve }
               disabled={submitting !== null}
               onClick={() => void clear()}
             >
-              <span>{submitting === 'clear' ? 'Marking clearedâ€¦' : 'Mark cleared'}</span>
+              <span>{submitting === 'clear' ? 'Marking cleared…' : 'Mark cleared'}</span>
               <Kbd>C</Kbd>
             </button>
             {incident.severity_tier === 'critical' && (

@@ -700,6 +700,61 @@ def test_demo_reset_wipes_and_reseeds_when_enabled(monkeypatch, tmp_path):
 def test_verified_stage2_report_is_available():
     """The rehearsal mode depends on the verified Stage 2 asset."""
     assert REAL_REPORT.exists(), f"missing verified report: {REAL_REPORT}"
-    payload = json.loads(REAL_REPORT.read_text(encoding="utf-8"))
+    payload = json.loads(REAL_REPORT.read_text(encoding="utf-8-sig"))
     assert payload["event_id"]
     assert "plate_status" in payload
+
+
+def test_live_controller_roi_loading_bom_and_polygon_alias(tmp_path, monkeypatch):
+    """_roi_for_video handles UTF-8 BOM files and 'polygon' or 'roi_polygon' keys."""
+    from demo import live_stage_controller as lsc
+
+    rois_dir = tmp_path / "rois"
+    rois_dir.mkdir(parents=True)
+    bom_roi = rois_dir / "roi_03_vehicle.json"
+    bom_roi.write_bytes(
+        b"\xef\xbb\xbf"
+        + json.dumps(
+            {
+                "camera_id": "CAM_08",
+                "polygon": [[0.1, 0.5], [0.9, 0.5], [0.9, 0.9], [0.1, 0.9]],
+            }
+        ).encode("utf-8")
+    )
+    monkeypatch.setattr(lsc, "DEMO_DATA_DIR", tmp_path)
+    cam_id, poly = lsc._roi_for_video(Path("03_vehicle_dump.mp4"))
+    assert cam_id == "CAM_08"
+    assert len(poly) == 4
+    assert poly[0] == [0.1, 0.5]
+
+
+def test_verify_cleanup_unopened_video_never_resolves(live_backend, tmp_path):
+    """A missing/corrupt cleanup video (0 sampled frames) must not resolve an incident."""
+    import httpx
+    from pipeline.live_runner import CivicSweepLiveRunner
+
+    httpx.post(
+        f"{live_backend}/api/incidents/ingest",
+        json={
+            "event_id": "evt_missing_cleanup_vid",
+            "camera_id": "CAM_08",
+            "trigger_path": "active_toss",
+            "waste_class": "waste_pile",
+            "stage1_confidence": 0.9,
+            "waste_boxes": [[0.12, 0.50, 0.86, 0.94]],
+        },
+        timeout=15.0,
+    )
+    runner = CivicSweepLiveRunner(api_url=live_backend, camera_id="CAM_08")
+    try:
+        measurement = runner.verify_cleanup_from_video(
+            cleanup_video=str(tmp_path / "does_not_exist.mp4"),
+            incident_id="evt_missing_cleanup_vid",
+            camera_id="CAM_08",
+        )
+    finally:
+        runner.close()
+
+    assert measurement["samples"] == 0
+    assert measurement["is_clean"] is False
+    assert measurement["resolved"] is False

@@ -32,8 +32,20 @@
 .PARAMETER NoBrowser
     Do not open the browser automatically.
 
+.PARAMETER DemoController
+    Also launch demo.live_stage_controller (with --warmup) directly in this
+    terminal after backend + dashboard are healthy, so the entire stage demo
+    runs from one command and cleans up all processes on exit.
+
+.PARAMETER NoWarmup
+    Skip --warmup when used with -DemoController.
+
+.PARAMETER NoWindow
+    Pass --no-window to demo.live_stage_controller when used with -DemoController.
+
 .EXAMPLE
     .\start_civicsweep.ps1
+    .\start_civicsweep.ps1 -DemoController
     .\start_civicsweep.ps1 -Dev
     .\start_civicsweep.ps1 -Offline:$false -BackendPort 8100
 #>
@@ -42,6 +54,9 @@ param(
     [switch]$Dev,
     [bool]$DemoDb = $true,
     [switch]$NoBrowser,
+    [switch]$DemoController,
+    [switch]$NoWarmup,
+    [switch]$NoWindow,
     [ValidateRange(1, 65535)][int]$BackendPort = 8000,
     [ValidateRange(1, 65535)][int]$FrontendPort = 0,
     [bool]$Offline = $true
@@ -172,13 +187,39 @@ function Stop-ChildProcess {
     }
 }
 
+function Assert-PortFree {
+    param(
+        [Parameter(Mandatory = $true)][int]$Port,
+        [Parameter(Mandatory = $true)][string]$ServiceName
+    )
+    $listeners = @(
+        [System.Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners() |
+            Where-Object { $_.Port -eq $Port }
+    )
+    if ($listeners.Count -gt 0) {
+        $ownerMsg = ''
+        try {
+            $conns = @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue)
+            if ($conns.Count -gt 0) {
+                $pids = ($conns | Select-Object -ExpandProperty OwningProcess -Unique) -join ', '
+                $ownerMsg = " (PID: $pids)"
+            }
+        } catch {}
+        throw "$ServiceName port $Port is already in use$ownerMsg. Stop the existing process and re-run."
+    }
+}
+
 function Wait-ForHttpOk {
     param(
         [Parameter(Mandatory = $true)][string]$Url,
-        [int]$TimeoutSeconds = 90
+        [int]$TimeoutSeconds = 90,
+        $Process = $null
     )
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     while ((Get-Date) -lt $deadline) {
+        if ($null -ne $Process -and $Process.HasExited) {
+            return $false
+        }
         try {
             $response = Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 4
             if ($response.StatusCode -eq 200) { return $true }
@@ -191,6 +232,9 @@ function Wait-ForHttpOk {
 }
 
 try {
+    Assert-PortFree -Port $BackendPort -ServiceName 'Backend'
+    Assert-PortFree -Port $FrontendPort -ServiceName 'Frontend'
+
     # -----------------------------------------------------------------------
     # Backend
     # -----------------------------------------------------------------------
@@ -208,7 +252,7 @@ try {
         if ($Dev) {
             Write-Host '  Starting Vite dev server...' -ForegroundColor Yellow
             $frontendProcess = Start-Process -FilePath 'npm.cmd' `
-                -ArgumentList 'run', 'dev', '--', '--host', '127.0.0.1', '--port', "$FrontendPort" `
+                -ArgumentList 'run', 'dev', '--', '--host', '127.0.0.1', '--port', "$FrontendPort", '--strictPort' `
                 -WorkingDirectory $FrontendDir -PassThru -NoNewWindow
         } else {
             $distIndex = Join-Path $FrontendDir 'dist\index.html'
@@ -223,7 +267,7 @@ try {
             }
             Write-Host '  Starting Vite preview server...' -ForegroundColor Yellow
             $frontendProcess = Start-Process -FilePath 'npm.cmd' `
-                -ArgumentList 'run', 'preview', '--', '--host', '127.0.0.1', '--port', "$FrontendPort" `
+                -ArgumentList 'run', 'preview', '--', '--host', '127.0.0.1', '--port', "$FrontendPort", '--strictPort' `
                 -WorkingDirectory $FrontendDir -PassThru -NoNewWindow
         }
     } finally {
@@ -235,19 +279,19 @@ try {
     # Health checks
     # -----------------------------------------------------------------------
     Write-Host '  Waiting for the backend health endpoint...' -ForegroundColor Yellow
-    if (-not (Wait-ForHttpOk -Url "$BackendUrl/api/health" -TimeoutSeconds 90)) {
+    if (-not (Wait-ForHttpOk -Url "$BackendUrl/api/health" -TimeoutSeconds 90 -Process $backendProcess)) {
         throw "Backend did not become healthy at $BackendUrl/api/health within 90s"
     }
     Write-Host '  Backend healthy.' -ForegroundColor Green
 
     Write-Host '  Waiting for the dashboard...' -ForegroundColor Yellow
-    if (-not (Wait-ForHttpOk -Url $FrontendUrl -TimeoutSeconds 90)) {
+    if (-not (Wait-ForHttpOk -Url $FrontendUrl -TimeoutSeconds 90 -Process $frontendProcess)) {
         throw "Dashboard did not respond at $FrontendUrl within 90s"
     }
     Write-Host '  Dashboard ready.' -ForegroundColor Green
 
     # -----------------------------------------------------------------------
-    # Browser + handoff instructions
+    # Browser + handoff instructions (or integrated DemoController)
     # -----------------------------------------------------------------------
     if (-not $NoBrowser) {
         Start-Process $FrontendUrl | Out-Null
@@ -261,26 +305,35 @@ try {
     Write-Host "   Backend   : $BackendUrl/api/health" -ForegroundColor Green
     Write-Host '  ------------------------------------------------------------------' -ForegroundColor DarkCyan
     Write-Host ''
-    Write-Host '  Start the live stage controller in a SECOND terminal:' -ForegroundColor Cyan
-    Write-Host "   & '$PythonExe' -m demo.live_stage_controller --api-url $BackendUrl --warmup" -ForegroundColor White
-    Write-Host ''
-    Write-Host '  Or run the scripted 5-beat rehearsal demo:' -ForegroundColor DarkGray
-    Write-Host "   & '$PythonExe' -m demo.run_demo_scenario --mode rehearsal --interactive" -ForegroundColor DarkGray
-    Write-Host ''
-    Write-Host '  Press Ctrl+C here to stop both services.' -ForegroundColor Yellow
-    Write-Host ''
 
-    # Keep the launcher alive while the children run.
-    while ($true) {
-        if ($backendProcess.HasExited) {
-            Write-Host "  Backend exited (code $($backendProcess.ExitCode))." -ForegroundColor Red
-            break
+    if ($DemoController) {
+        $controllerArgs = @('-m', 'demo.live_stage_controller', '--api-url', $BackendUrl)
+        if (-not $NoWarmup) { $controllerArgs += '--warmup' }
+        if ($NoWindow) { $controllerArgs += '--no-window' }
+        Write-Host '  Launching Live Stage Controller in this terminal...' -ForegroundColor Cyan
+        & $PythonExe @controllerArgs
+    } else {
+        Write-Host '  Start the live stage controller in a SECOND terminal:' -ForegroundColor Cyan
+        Write-Host "   & '$PythonExe' -m demo.live_stage_controller --api-url $BackendUrl --warmup" -ForegroundColor White
+        Write-Host ''
+        Write-Host '  Or run in one terminal next time with:' -ForegroundColor DarkGray
+        Write-Host '   .\start_civicsweep.ps1 -DemoController' -ForegroundColor DarkGray
+        Write-Host ''
+        Write-Host '  Press Ctrl+C here to stop both services.' -ForegroundColor Yellow
+        Write-Host ''
+
+        # Keep the launcher alive while the children run.
+        while ($true) {
+            if ($backendProcess.HasExited) {
+                Write-Host "  Backend exited (code $($backendProcess.ExitCode))." -ForegroundColor Red
+                break
+            }
+            if ($frontendProcess.HasExited) {
+                Write-Host "  Frontend exited (code $($frontendProcess.ExitCode))." -ForegroundColor Red
+                break
+            }
+            Start-Sleep -Seconds 1
         }
-        if ($frontendProcess.HasExited) {
-            Write-Host "  Frontend exited (code $($frontendProcess.ExitCode))." -ForegroundColor Red
-            break
-        }
-        Start-Sleep -Seconds 1
     }
 }
 catch {

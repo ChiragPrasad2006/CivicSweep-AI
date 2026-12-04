@@ -148,6 +148,15 @@ class TestNoDumpingROI:
         with pytest.raises(FileNotFoundError):
             NoDumpingROI.from_json(tmp_path / "non_existent.json")
 
+    def test_from_json_bom_and_polygon_alias(self, tmp_path: Path) -> None:
+        bom_file = tmp_path / "bom_polygon.json"
+        payload = {"polygon": [[0.2, 0.4], [0.8, 0.4], [0.8, 0.9], [0.2, 0.9]]}
+        bom_file.write_text(json.dumps(payload), encoding="utf-8-sig")
+
+        roi = NoDumpingROI.from_json(bom_file, frame_size=(1000, 1000))
+        assert len(roi.normalized_polygon) == 4
+        assert roi.is_in_roi((500.0, 700.0)) is True
+
 
 # =====================================================================
 # 2. Kinematics Tests (PoseKinematicsAnalyzer)

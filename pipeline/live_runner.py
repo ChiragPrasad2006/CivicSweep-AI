@@ -318,14 +318,14 @@ class CivicSweepLiveRunner:
         report_path = report_root / event_dir.name / "incident_report.json"
         if report_path.exists():
             try:
-                report = json.loads(report_path.read_text(encoding="utf-8"))
+                report = json.loads(report_path.read_text(encoding="utf-8-sig"))
             except (OSError, ValueError) as exc:  # pragma: no cover - defensive
                 logger.warning("could not read %s (%s), using in-memory report", report_path, exc)
 
         roi = _camera_roi(self.camera_id)
         try:
-            event_meta = json.loads((event_dir / "event.json").read_text(encoding="utf-8"))
-            raw_roi = event_meta.get("roi_polygon")
+            event_meta = json.loads((event_dir / "event.json").read_text(encoding="utf-8-sig"))
+            raw_roi = event_meta.get("roi_polygon") or event_meta.get("polygon")
             if raw_roi:
                 roi = [list(map(float, p)) for p in raw_roi]
         except (OSError, ValueError):
@@ -510,9 +510,10 @@ class CivicSweepLiveRunner:
         """
         measurement = self.estimate_cleanup_coverage(cleanup_video, camera_id=camera_id)
         coverage = float(measurement.get("coverage_pct") or 0.0)
+        samples = int(measurement.get("samples") or 0)
         measurement["incident_id"] = incident_id
         measurement["threshold_pct"] = CLEANUP_COVERAGE_THRESHOLD_PCT
-        measurement["is_clean"] = coverage < CLEANUP_COVERAGE_THRESHOLD_PCT
+        measurement["is_clean"] = samples > 0 and coverage < CLEANUP_COVERAGE_THRESHOLD_PCT
         measurement["resolved"] = False
 
         if measurement["is_clean"] and auto_resolve:

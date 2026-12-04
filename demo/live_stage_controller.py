@@ -110,8 +110,20 @@ def _roi_for_video(video_path: Path) -> tuple[str, list[list[float]]]:
     else:
         roi_file = DEMO_DATA_DIR / "rois" / "roi_03_vehicle.json"
     if roi_file.exists():
-        data = json.loads(roi_file.read_text(encoding="utf-8"))
-        return str(data.get("camera_id", "CAM_08")), [list(map(float, p)) for p in data["roi_polygon"]]
+        data = json.loads(roi_file.read_text(encoding="utf-8-sig"))
+        if isinstance(data, dict):
+            raw_poly = data.get("roi_polygon")
+            if raw_poly is None:
+                raw_poly = data.get("polygon")
+            camera_id = str(data.get("camera_id") or "CAM_08")
+        elif isinstance(data, list):
+            raw_poly = data
+            camera_id = "CAM_08"
+        else:
+            raw_poly = None
+            camera_id = "CAM_08"
+        if isinstance(raw_poly, list) and len(raw_poly) >= 3:
+            return camera_id, [list(map(float, p)) for p in raw_poly]
     return "CAM_08", [[0.45, 0.55], [0.95, 0.55], [0.95, 0.95], [0.45, 0.95]]
 
 
@@ -261,7 +273,7 @@ class LiveStageController:
             pass
 
     def _load_shift(self) -> dict[str, Any]:
-        return json.loads(PRELOADED_SHIFT_PATH.read_text(encoding="utf-8"))
+        return json.loads(PRELOADED_SHIFT_PATH.read_text(encoding="utf-8-sig"))
 
     # ------------------------------------------------------------------
     # [1] Reset & Seed Bengaluru Baseline Shift

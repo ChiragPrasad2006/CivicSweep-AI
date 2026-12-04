@@ -353,7 +353,7 @@ def load_event_metadata(event_dir: Union[str, Path]) -> dict[str, Any]:
     event_path = Path(event_dir) / "event.json"
     if not event_path.is_file():
         raise FileNotFoundError(f"Stage 1 event metadata not found: {event_path}")
-    with event_path.open("r", encoding="utf-8") as fh:
+    with event_path.open("r", encoding="utf-8-sig") as fh:
         return json.load(fh)
 
 

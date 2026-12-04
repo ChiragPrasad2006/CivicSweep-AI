@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { EyeOff } from 'lucide-react';
 import { resolveMediaUrl } from '../../api/client';
 import type { Incident } from '../../types';
@@ -71,6 +71,10 @@ export function EvidencePanel({ incident }: { incident: Incident }) {
   // 'missing': no file on the server. 'unplayable': the file exists but the browser can't decode it.
   const [clipState, setClipState] = useState<'ok' | 'missing' | 'unplayable'>('ok');
   const clipUrl = resolveMediaUrl(media?.clip) ?? `/media/incidents/${incident.event_id}/clip_buffer.mp4`;
+  useEffect(() => {
+    setFailed({});
+    setClipState('ok');
+  }, [incident.event_id, clipUrl]);
   const onClipError = () => {
     fetch(clipUrl, { method: 'HEAD' })
       .then((r) => setClipState(r.ok ? 'unplayable' : 'missing'))
@@ -171,6 +175,9 @@ interface PlatePanelProps {
 export function PlatePanel({ incident, plate, onPlateChange, notes, onNotesChange, editable }: PlatePanelProps) {
   const [cropFailed, setCropFailed] = useState(false);
   const cropUrl = resolveMediaUrl(incident.media_urls?.best_plate_crop);
+  useEffect(() => {
+    setCropFailed(false);
+  }, [cropUrl]);
   const ocr = Math.round((incident.ocr_confidence ?? 0) * 100);
   const { emptyLabel } = plateForIncident(incident);
   const commercial = isCommercialVehicle(incident.vehicle_class);

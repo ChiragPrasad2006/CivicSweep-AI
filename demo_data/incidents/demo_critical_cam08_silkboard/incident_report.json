@@ -26,8 +26,8 @@
         298.59295654296875
       ],
       "detector_conf": 0.5903,
-      "raw_crop_path": "C:\\Users\\Kmai1\\.gemini\\antigravity\\brain\\34362995-4105-4985-9387-9015decf84bd\\scratch\\_verify_s2\\evt_102_person_4\\plate_crops\\crop_000013_raw.jpg",
-      "enhanced_crop_path": "C:\\Users\\Kmai1\\.gemini\\antigravity\\brain\\34362995-4105-4985-9387-9015decf84bd\\scratch\\_verify_s2\\evt_102_person_4\\plate_crops\\crop_000013_enhanced.jpg"
+      "raw_crop_path": "outputs/stage2_incidents/demo_critical_cam08_silkboard/plate_crops/best_plate_enhanced.jpg",
+      "enhanced_crop_path": "outputs/stage2_incidents/demo_critical_cam08_silkboard/plate_crops/best_plate_enhanced.jpg"
     },
     {
       "source_crop": "crop_000019",
@@ -43,8 +43,8 @@
         298.610595703125
       ],
       "detector_conf": 0.5897,
-      "raw_crop_path": "C:\\Users\\Kmai1\\.gemini\\antigravity\\brain\\34362995-4105-4985-9387-9015decf84bd\\scratch\\_verify_s2\\evt_102_person_4\\plate_crops\\crop_000019_raw.jpg",
-      "enhanced_crop_path": "C:\\Users\\Kmai1\\.gemini\\antigravity\\brain\\34362995-4105-4985-9387-9015decf84bd\\scratch\\_verify_s2\\evt_102_person_4\\plate_crops\\crop_000019_enhanced.jpg"
+      "raw_crop_path": "outputs/stage2_incidents/demo_critical_cam08_silkboard/plate_crops/best_plate_enhanced.jpg",
+      "enhanced_crop_path": "outputs/stage2_incidents/demo_critical_cam08_silkboard/plate_crops/best_plate_enhanced.jpg"
     },
     {
       "source_crop": "crop_000045",
@@ -60,8 +60,8 @@
         298.6055908203125
       ],
       "detector_conf": 0.5898,
-      "raw_crop_path": "C:\\Users\\Kmai1\\.gemini\\antigravity\\brain\\34362995-4105-4985-9387-9015decf84bd\\scratch\\_verify_s2\\evt_102_person_4\\plate_crops\\crop_000045_raw.jpg",
-      "enhanced_crop_path": "C:\\Users\\Kmai1\\.gemini\\antigravity\\brain\\34362995-4105-4985-9387-9015decf84bd\\scratch\\_verify_s2\\evt_102_person_4\\plate_crops\\crop_000045_enhanced.jpg"
+      "raw_crop_path": "outputs/stage2_incidents/demo_critical_cam08_silkboard/plate_crops/best_plate_enhanced.jpg",
+      "enhanced_crop_path": "outputs/stage2_incidents/demo_critical_cam08_silkboard/plate_crops/best_plate_enhanced.jpg"
     }
   ],
   "stage2_latency_ms": 19129.23,
